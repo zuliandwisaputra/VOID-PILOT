@@ -61,11 +61,19 @@ test('pesawat bisa diterbangkan dengan semua kontrol (Sesi 3)', async ({ page })
   await page.getByTestId('menu-play').click();
   await waitForState(page, 'game');
   await expect(page.getByTestId('hud')).toBeVisible();
+  // Misi dimulai dengan briefing; Enter melewatinya.
+  await expect(page.getByTestId('briefing')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('briefing')).toBeHidden();
   await expect(page.getByTestId('hud-speed')).toBeVisible();
 
   // Loop dihentikan lalu frame dijalankan manual (dt tetap) supaya tes deterministik
-  // walaupun rendering software (SwiftShader) lambat.
-  await page.evaluate(() => (window as any).__VOID__.app.loop.stop());
+  // walaupun rendering software (SwiftShader) lambat. Mode kebal: asteroid tidak
+  // mengganggu pengecekan kontrol.
+  await page.evaluate(() => {
+    (window as any).__VOID__.app.loop.stop();
+    (window as any).__VOID__.god(true);
+  });
   const step = (n: number) =>
     page.evaluate((count) => {
       for (let i = 0; i < count; i++) (window as any).__VOID__.app.loop.step(1 / 60);

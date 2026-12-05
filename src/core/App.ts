@@ -92,6 +92,11 @@ export class App {
     installDebugApi(this);
   }
 
+  /** Scene misi (dipakai API debug/tes). */
+  get gameScene(): GameScene {
+    return this.scenes.game;
+  }
+
   start(): void {
     this.applyPreset();
     this.loop.start();

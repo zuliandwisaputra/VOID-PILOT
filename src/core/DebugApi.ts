@@ -1,4 +1,9 @@
+import { Vector3 } from 'three';
+import { MISSION } from '../config/constants';
 import type { App } from './App';
+
+const _v = new Vector3();
+const _t = new Vector3();
 
 /**
  * API kecil di `window.__VOID__` untuk tes otomatis (Playwright) dan debugging
@@ -41,6 +46,67 @@ export function installDebugApi(app: App): void {
     },
     /** Gerakkan mouse sintetis (piksel) — tes kontrol tanpa Pointer Lock. */
     mouse: (dx: number, dy: number) => app.input.injectMouse(dx, dy),
+    /** Status misi (tahap, fase, hull, data, dsb.). */
+    mission: () => {
+      const m = app.gameScene.mission;
+      const w = app.world;
+      return {
+        stage: m.stage,
+        phase: m.phase,
+        distanceRs: m.distanceRs,
+        hull: w.ship.hull,
+        energy: w.ship.energy,
+        dataTB: w.cells.dataTB,
+        cells: w.cells.collected,
+        collisions: m.collisions,
+        time: m.time,
+        gravity: m.gravity,
+        asteroids: w.asteroids.stats,
+      };
+    },
+    /** Pindahkan pesawat ke jarak `rs` (Rs) di jalur misi, menghadap KALA. */
+    teleport: (rs: number) => {
+      const w = app.world;
+      const r = w.blackHole.rs;
+      _v.set(0, MISSION.startHeightRs * r, MISSION.startDistanceRs * r).multiplyScalar(rs / MISSION.startDistanceRs);
+      w.ship.spawn(_v, w.blackHole.position);
+      w.rig.snap();
+      w.trail.clear();
+    },
+    /** Mode kebal (tes kontrol tanpa gangguan asteroid). */
+    god: (on = true) => {
+      app.gameScene.mission.god = on;
+    },
+    setHull: (v: number) => {
+      app.world.ship.hull = v;
+    },
+    /** Arahkan pesawat ke asteroid besar terdekat (tes tabrakan). */
+    ram: (minRadius = 12, distance = 160): boolean => {
+      const w = app.world;
+      const radius = w.asteroids.findNear(w.ship.position, minRadius, _t);
+      if (radius <= 0) return false;
+      _v.copy(w.ship.position).sub(_t).normalize().multiplyScalar(radius + distance).add(_t);
+      const hull = w.ship.hull;
+      const energy = w.ship.energy;
+      w.ship.spawn(_v, _t);
+      w.ship.hull = hull;
+      w.ship.energy = energy;
+      w.rig.snap();
+      return true;
+    },
+    /** Arahkan pesawat ke sel energi terdekat yang belum diambil. */
+    seekCell: (distance = 200): boolean => {
+      const w = app.world;
+      const i = w.cells.nearestAhead(w.ship.position, w.ship.forward, 1e9, -1);
+      if (i < 0) return false;
+      _t.copy(w.cells.positions[i]);
+      _v.copy(w.ship.position).sub(_t).normalize().multiplyScalar(distance).add(_t);
+      const hull = w.ship.hull;
+      w.ship.spawn(_v, _t);
+      w.ship.hull = hull;
+      w.rig.snap();
+      return true;
+    },
   };
   (window as unknown as { __VOID__: typeof api }).__VOID__ = api;
 }

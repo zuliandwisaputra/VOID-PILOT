@@ -102,6 +102,11 @@ export class EngineTrail {
     if (!this.geometry) return;
     this.time += worldDt;
     this.material.uniforms.uTime.value = this.time;
+    // Pesawat hancur: partikel yang ada tetap memudar, tidak ada emisi baru.
+    if (!ship.alive) {
+      this.hasPrev = false;
+      return;
+    }
     const nozzles = this.nozzles;
     if (nozzles.length === 0 || nozzles[0] !== ship.anchors.engineL) {
       nozzles.length = 0;

@@ -83,6 +83,49 @@ export const GRAVITY = {
   maxAccel: 42,
 } as const;
 
+/**
+ * Sabuk asteroid (gameplay). Kepadatan tetap sama di semua preset supaya
+ * tingkat kesulitan adil; preset hanya menentukan seberapa jauh asteroid
+ * terlihat (jumlah instance dibagi kepadatan = volume pandang).
+ */
+export const ASTEROIDS = {
+  /** Asteroid per m³ di bagian sabuk terpadat (lapisan dekat). */
+  nearDensity: 1.2e-7,
+  /** Radius asteroid lapisan dekat (meter), distribusi Pareto: banyak kecil, sedikit besar. */
+  nearMinRadius: 4,
+  nearMaxRadius: 90,
+  nearPareto: 2.3,
+  /** Lapisan jauh: batu raksasa yang memberi kedalaman pemandangan. */
+  farDensity: 4.4e-11,
+  farMinRadius: 60,
+  farMaxRadius: 520,
+  farPareto: 2.2,
+  /** Batas sisi kotak lapisan jauh (meter), < jarak far kamera. */
+  maxFarBox: 36_000,
+  /** Area kosong di sekitar titik awal misi (meter). */
+  spawnClearRadius: 650,
+  /** Kecepatan orbit debris (m/s) pada 70 Rs; naik ∝ r^-1.5 mendekati KALA. */
+  orbitSpeed: 9,
+  /** Asteroid lebih kecil dari ini hancur saat ditabrak (meter). */
+  breakableRadius: 9,
+} as const;
+
+/** Sel energi berisi data. */
+export const CELLS = {
+  count: 36,
+  /** Rentang jarak penempatan (Rs). */
+  fromRs: 67,
+  toRs: 13.5,
+  /** Radius visual inti (meter) dan radius ambil (meter, ramah arcade). */
+  radius: 2.6,
+  pickupRadius: 34,
+  /** Energi yang diisi per sel (0..1). */
+  energy: 0.3,
+  /** Data per sel (TB), naik makin dekat KALA. */
+  dataMin: 96,
+  dataMax: 320,
+} as const;
+
 export const DAMAGE = {
   min: 0.1,
   max: 0.35,

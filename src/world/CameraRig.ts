@@ -37,6 +37,8 @@ export class CameraRig {
   shakeScale = 1;
   /** Jika false, rig tidak menyentuh kamera (mis. benchmark/sinematik skrip). */
   active = true;
+  /** Getaran latar 0..1 (mis. tarikan gravitasi Fase 2), di luar trauma. */
+  rumble = 0;
   /** Titik yang ingin dijaga terlihat di mode sinematik (biasanya KALA). */
   readonly focus = new Vector3();
 
@@ -203,7 +205,8 @@ export class CameraRig {
     // ── Guncangan (trauma²) + getaran halus saat boost ─────────────────
     this.trauma = Math.max(0, this.trauma - dt * 0.9);
     const boostRumble = ship.boost * 0.22;
-    const shake = (this.trauma * this.trauma + boostRumble * boostRumble) * this.shakeScale;
+    const rumble = this.rumble * 0.3;
+    const shake = (this.trauma * this.trauma + boostRumble * boostRumble + rumble * rumble) * this.shakeScale;
     if (shake > 1e-4) {
       const t = this.time * 18;
       const s = this.mode === 'cockpit' ? 0.5 : 1;

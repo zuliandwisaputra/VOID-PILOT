@@ -2,10 +2,14 @@ import { MathUtils } from 'three';
 import type { GraphicsPreset } from '../config/presets';
 import type { App } from '../core/App';
 import { PostFX } from '../postfx/PostFX';
+import { AsteroidField } from './asteroids/AsteroidField';
+import { RockTextures } from './asteroids/RockTextures';
 import { BlackHole } from './blackhole/BlackHole';
 import { CameraRig, CAMERA_MODES, type CameraMode } from './CameraRig';
+import { EnergyCells } from './EnergyCells';
 import { EnvProbe } from './EnvProbe';
 import { Lighting } from './Lighting';
+import { Effects } from './particles/Effects';
 import { EngineTrail } from './particles/EngineTrail';
 import { SpaceDust } from './particles/SpaceDust';
 import { Ship } from './ship/Ship';
@@ -13,8 +17,8 @@ import { SkyBaker } from './skybox/SkyBaker';
 
 /**
  * Dunia 3D VOID PILOT: langit prosedural, black hole KALA, pesawat beserta
- * efeknya (api mesin, jejak, debu), pencahayaan, environment map dinamis, dan
- * rantai post-processing. Sistem gameplay (asteroid, sel energi) menyusul.
+ * efeknya (api mesin, jejak, debu), sabuk asteroid, sel energi, efek
+ * ledakan, pencahayaan, environment map dinamis, dan rantai post-processing.
  */
 export class World {
   readonly sky = new SkyBaker();
@@ -26,6 +30,10 @@ export class World {
   readonly envProbe: EnvProbe;
   readonly trail = new EngineTrail();
   readonly dust = new SpaceDust();
+  readonly rockTextures = new RockTextures();
+  readonly asteroids = new AsteroidField();
+  readonly cells = new EnergyCells();
+  readonly effects: Effects;
   private preset: GraphicsPreset | null = null;
   private ready = false;
   private gameplay = false;
@@ -33,8 +41,11 @@ export class World {
   constructor(private readonly app: App) {
     this.post = new PostFX(app.renderer.three, app.scene, app.camera);
     app.scene.add(this.blackHole.composite);
-    app.scene.add(this.ship.root, this.trail.points, this.dust.group);
+    app.scene.add(this.ship.root, this.trail.points, this.dust.group, this.asteroids.group, this.cells.group);
+    this.effects = new Effects(app.scene);
+    app.scene.add(this.effects.group);
     this.lighting = new Lighting(app.scene);
+    this.lighting.setShadowExtent(40);
     this.envProbe = new EnvProbe(this.blackHole);
     this.rig = new CameraRig(app.camera, this.ship);
     this.rig.focus.copy(this.blackHole.position);
@@ -50,17 +61,32 @@ export class World {
     progress(0.1, 'loading.sky');
     await nextFrame();
     this.bakeSky(preset);
-    progress(0.45, 'loading.ship');
+    progress(0.35, 'loading.world');
     await nextFrame();
-    progress(0.6, 'loading.shaders');
+    this.bakeRocks(preset);
+    progress(0.55, 'loading.ship');
+    await nextFrame();
+    progress(0.65, 'loading.shaders');
     await nextFrame();
     // Kompilasi semua shader (termasuk pesawat & partikel) supaya tidak tersendat saat misi dimulai.
     this.setGameplay(true);
     this.app.renderer.three.compile(this.app.scene, this.app.camera);
     this.setGameplay(false);
-    progress(0.85, 'loading.world');
+    progress(0.92, 'loading.world');
     await nextFrame();
     this.ready = true;
+  }
+
+  /** Tekstur batu (GPU) + geometri varian asteroid + buffer instance. */
+  private bakeRocks(preset: GraphicsPreset): void {
+    const three = this.app.renderer.three;
+    const size = Math.min(preset.rockTextureSize, this.app.caps.maxTextureSize || preset.rockTextureSize);
+    this.rockTextures.bake(three, size, Math.min(8, three.capabilities.getMaxAnisotropy()));
+    const { albedo, normal } = this.rockTextures;
+    if (!albedo || !normal) return;
+    this.asteroids.init(albedo, normal);
+    this.asteroids.setTextures(albedo, normal);
+    this.asteroids.applyPreset(preset);
   }
 
   private bakeSky(preset: GraphicsPreset): void {
@@ -76,6 +102,7 @@ export class World {
     this.blackHole.applyPreset(preset);
     this.post.build(preset);
     if (this.ready && prev && prev.skyResolution !== preset.skyResolution) this.bakeSky(preset);
+    if (this.ready) this.bakeRocks(preset);
     this.envProbe.applyPreset(preset);
     this.lighting.applyPreset(preset);
     this.trail.setCapacity(preset.trailParticles);
@@ -101,6 +128,9 @@ export class World {
     this.ship.setVisible(on);
     this.trail.setVisible(on);
     this.dust.setVisible(on);
+    this.asteroids.setVisible(on);
+    this.cells.setVisible(on);
+    this.effects.group.visible = on;
     this.lighting.setVisible(on);
     this.rig.active = on;
     if (this.sky.envMap) this.updateEnvironment();
@@ -125,6 +155,9 @@ export class World {
     this.lighting.update(ship.position, this.blackHole.position, dRs);
     this.trail.update(worldDt, ship);
     this.dust.update(this.app.camera, ship.velocity, ship.boost, this.lighting.toBlackHole);
+    this.asteroids.update(ship.position, this.app.camera, worldDt);
+    this.cells.update(worldDt);
+    this.effects.update(worldDt);
     this.envProbe.position.copy(ship.position);
   }
 
@@ -141,6 +174,7 @@ export class World {
       const pixelScale = this.app.renderer.drawingBufferSize.y / (2 * Math.tan(MathUtils.degToRad(cam.fov) / 2));
       this.trail.setPixelScale(pixelScale);
       this.dust.setPixelScale(pixelScale);
+      this.effects.setPixelScale(pixelScale);
     }
     this.blackHole.renderLensing(three, this.app.camera);
     this.post.render(dt);

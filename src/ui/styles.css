@@ -558,14 +558,27 @@ input[type='range']::-moz-range-thumb {
   display: grid;
   align-content: end;
   padding: 0 clamp(28px, 8vw, 140px) clamp(48px, 12vh, 140px);
-  background: linear-gradient(0deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.4) 55%, rgba(0, 0, 0, 0) 100%);
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.45) 48%, rgba(0, 0, 0, 0) 78%);
+}
+.briefing-inner {
+  max-width: 72ch;
+  border-left: 1px solid var(--holo-faint);
+  padding-left: clamp(18px, 2vw, 28px);
+}
+.briefing .kicker {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--ember);
+  text-shadow: var(--glow-ember);
+  margin-bottom: 18px;
 }
 .briefing .tx {
-  max-width: 68ch;
-  font-size: clamp(15px, 1.35vw, 19px);
+  font-size: clamp(15px, 1.3vw, 19px);
   line-height: 1.75;
   white-space: pre-wrap;
-  min-height: 12em;
+  min-height: 12.5em;
   color: var(--holo);
   text-shadow: var(--glow);
 }
@@ -587,7 +600,7 @@ input[type='range']::-moz-range-thumb {
   color: var(--holo-dim);
 }
 .briefing .meta .bar {
-  width: 160px;
+  width: 180px;
   height: 1px;
   background: var(--holo-ghost);
   position: relative;
@@ -596,6 +609,21 @@ input[type='range']::-moz-range-thumb {
   position: absolute;
   inset: 0 auto 0 0;
   background: var(--plasma);
+  box-shadow: var(--glow);
+}
+.briefing .skip {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--holo-dim);
+  cursor: pointer;
+}
+.briefing .skip:hover,
+.briefing .skip:focus-visible {
+  color: var(--holo);
+  text-shadow: var(--glow);
 }
 @keyframes blink {
   50% {
@@ -962,37 +990,93 @@ input[type='range']::-moz-range-thumb {
   }
 }
 
-/* Penanda target KALA & crosshair */
-.target-marker {
+/* Penanda target KALA & sel energi (posisi via transform dari JS) */
+.target-marker,
+.cell-marker {
   position: absolute;
   left: 0;
   top: 0;
-  width: 34px;
-  height: 34px;
-  margin: -17px 0 0 -17px;
-  border: 1px solid rgba(255, 138, 42, 0.65);
-  transform: rotate(45deg);
+  width: 0;
+  height: 0;
   will-change: transform;
+}
+.target-marker::before {
+  content: '';
+  position: absolute;
+  left: -15px;
+  top: -15px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(255, 138, 42, 0.7);
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px rgba(255, 138, 42, 0.25);
+}
+.target-marker::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 4px;
+  height: 4px;
+  background: var(--ember);
+  box-shadow: var(--glow-ember);
 }
 .target-marker span {
   position: absolute;
-  left: 50%;
-  top: 44px;
-  transform: rotate(-45deg) translateX(-10%);
+  left: 0;
+  top: 26px;
+  transform: translateX(-50%);
   font-family: var(--font-display);
   font-size: 10px;
-  letter-spacing: 0.3em;
+  letter-spacing: 0.32em;
+  padding-left: 0.32em;
   color: var(--ember);
+  text-shadow: var(--glow-ember);
   white-space: nowrap;
 }
-.target-marker.offscreen {
+/* Di luar layar: panah segitiga yang menunjuk arah target. */
+.target-marker.offscreen::before,
+.cell-marker.offscreen b {
+  left: -9px;
+  top: -9px;
+  width: 0;
+  height: 0;
+  border: 0;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  border-left: 14px solid var(--ember);
+  transform: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 4px rgba(255, 138, 42, 0.8));
+}
+.target-marker.offscreen::after,
+.target-marker.offscreen span,
+.cell-marker.offscreen span {
+  display: none;
+}
+.cell-marker b {
+  position: absolute;
+  left: -8px;
+  top: -8px;
   width: 16px;
   height: 16px;
-  margin: -8px 0 0 -8px;
-  background: rgba(255, 138, 42, 0.6);
+  border: 1px solid var(--plasma);
+  border-radius: 50%;
+  box-shadow: var(--glow), inset 0 0 6px rgba(42, 212, 255, 0.5);
 }
-.target-marker.offscreen span {
-  display: none;
+.cell-marker.offscreen b {
+  border-radius: 0;
+  border-left-color: var(--plasma);
+  filter: drop-shadow(0 0 4px rgba(42, 212, 255, 0.9));
+}
+.cell-marker span {
+  position: absolute;
+  left: 14px;
+  top: -7px;
+  font-size: 11px;
+  color: var(--plasma);
+  text-shadow: var(--glow);
+  white-space: nowrap;
 }
 .crosshair {
   position: absolute;
@@ -1060,14 +1144,14 @@ input[type='range']::-moz-range-thumb {
   transition: box-shadow 0.5s;
 }
 .hit-flash.on {
-  box-shadow: inset 0 0 160px rgba(255, 90, 20, 0.55);
+  box-shadow: inset 0 0 calc(120px + 120px * var(--hit, 0.5)) rgba(255, 70, 10, calc(0.25 + 0.4 * var(--hit, 0.5)));
   transition: none;
 }
 
 .toast {
   position: absolute;
   left: 50%;
-  bottom: 22%;
+  top: calc(var(--hud-pad) + 176px);
   transform: translateX(-50%);
   font-size: 12px;
   letter-spacing: 0.08em;
@@ -1078,6 +1162,85 @@ input[type='range']::-moz-range-thumb {
 }
 .toast.show {
   opacity: 1;
+}
+
+/* Instrumen misi (disembunyikan saat briefing / layar gagal) */
+.hud .mission {
+  transition: opacity 0.6s var(--ease-out);
+}
+.hud.no-mission .mission,
+.hud.no-mission .hud-br,
+.hud.no-mission .crosshair,
+.hud.no-mission .velocity-vector,
+.hud.no-mission .stick-dot {
+  opacity: 0;
+  visibility: hidden;
+}
+.hud .phase-tag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hud .phase-tag i {
+  width: 8px;
+  height: 8px;
+  background: var(--plasma);
+  box-shadow: var(--glow);
+  transform: rotate(45deg);
+}
+.hud[data-phase='2'] .phase-tag i {
+  background: var(--ember);
+  box-shadow: var(--glow-ember);
+}
+.hud[data-phase='3'] .phase-tag i {
+  background: var(--corona);
+  box-shadow: 0 0 10px rgba(255, 233, 196, 0.8);
+  animation: pulse 0.8s steps(2) infinite;
+}
+.hud .phase {
+  text-transform: uppercase;
+}
+.hud .phase-sub {
+  margin-left: 18px;
+}
+.hud .label {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--holo-dim);
+}
+.hud-tr .label {
+  margin-bottom: 2px;
+}
+.hud .horizon-gauge .label {
+  margin-bottom: 2px;
+}
+.horizon-gauge .unit {
+  font-size: 12px;
+  color: var(--holo-dim);
+  margin-left: -6px;
+}
+.horizon-gauge .tick-label.phase {
+  color: var(--ember);
+}
+.data-readout.sub {
+  margin-top: 6px;
+  padding-top: 0;
+  border-top: 0;
+}
+.data-readout .value.cells {
+  font-size: 12px;
+  color: var(--plasma);
+  text-shadow: var(--glow);
+}
+.hud-warn {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--hud-pad) + 112px);
+  transform: translateX(-50%);
+}
+.hud-tc.horizon-gauge {
+  top: var(--hud-pad);
 }
 
 /* ── Hasil / gagal ──────────────────────────────────────────────────────── */
@@ -1101,6 +1264,7 @@ input[type='range']::-moz-range-thumb {
   color: var(--ember);
 }
 .results-card h2 {
+  text-transform: uppercase;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: clamp(26px, 3vw, 40px);
@@ -1150,6 +1314,14 @@ input[type='range']::-moz-range-thumb {
   background: var(--holo-ghost);
   border: 1px solid var(--holo-ghost);
   margin-bottom: 26px;
+}
+.stat-grid.five {
+  grid-template-columns: repeat(5, 1fr);
+}
+@media (max-width: 760px) {
+  .stat-grid.five {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 .stat {
   background: rgba(0, 8, 13, 0.92);

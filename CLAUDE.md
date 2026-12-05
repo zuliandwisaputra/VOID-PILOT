@@ -26,3 +26,8 @@
   dari Blender wajib punya empty dengan nama yang sama.
 - Kamera: `CameraRig` (chase / cockpit / cinematic). Tes kontrol memakai `__VOID__.ship()` dan
   `__VOID__.mouse(dx, dy)` (gerakan mouse sintetis tanpa Pointer Lock).
+- Asteroid: `src/world/asteroids/` — 5 varian × 2 LOD (InstancedMesh), tekstur batu dibuat di GPU
+  (`rockBake.frag`). Kepadatan sabuk di `ASTEROIDS` (constants.ts), sama di semua preset; preset hanya
+  mengatur jarak pandang. Peta sabuk/debris di `belt.ts`. Tabrakan: `AsteroidField.collide()`.
+- Gameplay: `src/gameplay/` (Mission = tahap & fase, gravity, collisions, score). Tes memakai
+  `__VOID__.mission()`, `teleport(rs)`, `ram()`, `seekCell()`, `setHull(v)`, `god(true)`.

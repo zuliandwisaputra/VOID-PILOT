@@ -65,7 +65,12 @@ export interface GraphicsPreset {
   asteroidLodBias: number;
   /** Jumlah partikel jejak mesin. */
   trailParticles: number;
+  /** Resolusi tekstur batu asteroid (dibuat di GPU saat loading). */
+  rockTextureSize: number;
 }
+
+/** Porsi `asteroidCount` untuk lapisan batu raksasa jauh (sisanya lapisan dekat). */
+export const ASTEROID_FAR_SHARE = 0.15;
 
 export const PRESETS: Record<PresetId, GraphicsPreset> = {
   low: {
@@ -90,6 +95,7 @@ export const PRESETS: Record<PresetId, GraphicsPreset> = {
     msaa: 0,
     asteroidLodBias: 40,
     trailParticles: 700,
+    rockTextureSize: 512,
   },
   medium: {
     id: 'medium',
@@ -113,6 +119,7 @@ export const PRESETS: Record<PresetId, GraphicsPreset> = {
     msaa: 0,
     asteroidLodBias: 60,
     trailParticles: 1_600,
+    rockTextureSize: 1024,
   },
   high: {
     id: 'high',
@@ -136,6 +143,7 @@ export const PRESETS: Record<PresetId, GraphicsPreset> = {
     msaa: 0,
     asteroidLodBias: 80,
     trailParticles: 3_000,
+    rockTextureSize: 1024,
   },
   ultra: {
     id: 'ultra',
@@ -159,6 +167,7 @@ export const PRESETS: Record<PresetId, GraphicsPreset> = {
     msaa: 4,
     asteroidLodBias: 110,
     trailParticles: 5_000,
+    rockTextureSize: 2048,
   },
   insane: {
     id: 'insane',
@@ -182,6 +191,7 @@ export const PRESETS: Record<PresetId, GraphicsPreset> = {
     msaa: 4,
     asteroidLodBias: 160,
     trailParticles: 9_000,
+    rockTextureSize: 2048,
   },
 };
 

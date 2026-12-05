@@ -1,5 +1,7 @@
 import type { Settings } from '../core/Settings';
+import { BriefingScreen } from './BriefingScreen';
 import { CreditsScreen } from './CreditsScreen';
+import { FailedScreen } from './FailedScreen';
 import { FpsBadge } from './FpsBadge';
 import { HudScreen } from './HudScreen';
 import { getLanguage, onLanguageChange, setLanguage, translateTree } from './i18n';
@@ -20,6 +22,8 @@ export class UI {
   readonly notice: NoticeScreen;
   readonly hud: HudScreen;
   readonly pause: PauseScreen;
+  readonly briefing: BriefingScreen;
+  readonly failed: FailedScreen;
   readonly fps: FpsBadge;
   private readonly screens: Screen[] = [];
 
@@ -29,6 +33,8 @@ export class UI {
     document.documentElement.lang = getLanguage();
     this.loading = this.add(new LoadingScreen());
     this.hud = this.add(new HudScreen());
+    this.briefing = this.add(new BriefingScreen());
+    this.failed = this.add(new FailedScreen());
     this.pause = this.add(new PauseScreen());
     this.menu = this.add(new MenuScreen(menuActions));
     this.settingsScreen = this.add(new SettingsScreen(settingsHost));

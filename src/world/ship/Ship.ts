@@ -62,6 +62,10 @@ export class Ship {
   /** Percepatan eksternal (gravitasi, dorongan tabrakan) yang ditambahkan tiap frame. */
   readonly externalAccel = new Vector3();
 
+  /** Tambahan kecepatan dari tarikan gravitasi saat menukik ke KALA (m/s). */
+  assist = 0;
+  /** false setelah meledak: tidak dirender & tidak dikendalikan. */
+  alive = true;
   speed: number = SHIP.cruiseSpeed;
   targetSpeed: number = SHIP.cruiseSpeed;
   /** 0..1 dihaluskan: seberapa aktif boost. */
@@ -120,6 +124,9 @@ export class Ship {
     this.bank = this.pitchTilt = 0;
     this.visual.rotation.set(0, 0, 0);
     this.controllable = true;
+    this.alive = true;
+    this.assist = 0;
+    this.root.visible = true;
     this.root.updateMatrixWorld(true);
   }
 
@@ -177,7 +184,7 @@ export class Ship {
     if (wantBoost) this.energy = Math.max(0, this.energy - SHIP.boostDrain * dt);
     else this.energy = Math.min(1, this.energy + SHIP.energyRegen * dt);
     this.boost = damp(this.boost, wantBoost ? 1 : 0, wantBoost ? 5 : 2.6, dt);
-    const goal = this.targetSpeed * (1 + (SHIP.boostMultiplier - 1) * this.boost);
+    const goal = this.targetSpeed * (1 + (SHIP.boostMultiplier - 1) * this.boost) + this.assist;
     const prevSpeed = this.speed;
     this.speed = damp(this.speed, goal, SHIP.speedResponse * (wantBoost ? 1.6 : 1), dt);
     this.acceleration = dt > 0 ? (this.speed - prevSpeed) / dt : 0;

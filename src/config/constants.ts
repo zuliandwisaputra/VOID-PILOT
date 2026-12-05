@@ -94,8 +94,8 @@ export const CAMERA = {
   fov: 62,
   near: 0.5,
   far: 40_000,
-  chaseDistance: 24,
-  chaseHeight: 6.5,
+  chaseDistance: 28,
+  chaseHeight: 7,
   boostFovKick: 10,
 } as const;
 

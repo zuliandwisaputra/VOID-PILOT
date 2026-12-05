@@ -42,3 +42,119 @@ test('preset bisa diganti lewat Pengaturan dan GUI debug', async ({ page }) => {
   await page.getByTestId('settings-back').click();
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+interface ShipInfo {
+  speed: number;
+  targetSpeed: number;
+  boost: number;
+  energy: number;
+  forward: [number, number, number];
+  up: [number, number, number];
+  camera: string;
+  fov: number;
+}
+
+test('pesawat bisa diterbangkan dengan semua kontrol (Sesi 3)', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto('/?preset=low');
+  await waitForState(page, 'menu');
+  await page.getByTestId('menu-play').click();
+  await waitForState(page, 'game');
+  await expect(page.getByTestId('hud')).toBeVisible();
+  await expect(page.getByTestId('hud-speed')).toBeVisible();
+
+  // Loop dihentikan lalu frame dijalankan manual (dt tetap) supaya tes deterministik
+  // walaupun rendering software (SwiftShader) lambat.
+  await page.evaluate(() => (window as any).__VOID__.app.loop.stop());
+  const step = (n: number) =>
+    page.evaluate((count) => {
+      for (let i = 0; i < count; i++) (window as any).__VOID__.app.loop.step(1 / 60);
+    }, n);
+  const ship = () => page.evaluate(() => (window as any).__VOID__.ship() as ShipInfo);
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+  const s0 = await ship();
+  expect(s0.speed).toBeGreaterThan(100);
+
+  // W = gas
+  await page.keyboard.down('KeyW');
+  await step(30);
+  await page.keyboard.up('KeyW');
+  const s1 = await ship();
+  expect(s1.targetSpeed).toBeGreaterThan(s0.targetSpeed + 30);
+
+  // S = rem
+  await page.keyboard.down('KeyS');
+  await step(60);
+  await page.keyboard.up('KeyS');
+  const s2 = await ship();
+  expect(s2.targetSpeed).toBeLessThan(s1.targetSpeed - 60);
+
+  // Mouse ke kanan & atas = belok kanan, hidung naik
+  await page.evaluate(() => {
+    const v = (window as any).__VOID__;
+    for (let i = 0; i < 30; i++) {
+      v.mouse(12, -6);
+      v.app.loop.step(1 / 60);
+    }
+  });
+  await step(20);
+  const s3 = await ship();
+  expect(dot(s3.forward, s2.forward)).toBeLessThan(0.995);
+  expect(s3.forward[0]).toBeGreaterThan(s2.forward[0]);
+  expect(s3.forward[1]).toBeGreaterThan(s2.forward[1]);
+
+  // A = roll kiri (vektor atas condong ke kiri pesawat)
+  await page.keyboard.down('KeyA');
+  await step(30);
+  await page.keyboard.up('KeyA');
+  const s4 = await ship();
+  expect(dot(s4.up, s3.up)).toBeLessThan(0.99);
+
+  // D = roll kanan (kembali)
+  await page.keyboard.down('KeyD');
+  await step(30);
+  await page.keyboard.up('KeyD');
+  const s5 = await ship();
+  expect(dot(s5.up, s3.up)).toBeGreaterThan(dot(s4.up, s3.up));
+
+  // Shift = boost (energi terpakai, FOV melebar)
+  await page.keyboard.down('ShiftLeft');
+  await step(60);
+  const s6 = await ship();
+  await page.keyboard.up('ShiftLeft');
+  expect(s6.boost).toBeGreaterThan(0.5);
+  expect(s6.energy).toBeLessThan(1);
+  expect(s6.fov).toBeGreaterThan(64);
+  await page.screenshot({ path: 'test-results/flight-boost.png' });
+
+  // C = ganti kamera: belakang → kokpit → sinematik → belakang
+  for (const expected of ['cockpit', 'cinematic', 'chase']) {
+    await page.keyboard.press('KeyC');
+    await step(2);
+    expect((await ship()).camera).toBe(expected);
+  }
+
+  // Esc = jeda, lalu lanjutkan
+  await step(30);
+  await page.keyboard.press('Escape');
+  await step(2);
+  await expect(page.getByTestId('pause')).toBeVisible();
+  const frozen = await ship();
+  await step(20);
+  expect((await ship()).speed).toBeCloseTo(frozen.speed, 3);
+  await page.getByTestId('pause-resume').click();
+  await step(2);
+  await expect(page.getByTestId('pause')).toBeHidden();
+
+  // Jeda lagi → kembali ke menu
+  await step(30);
+  await page.keyboard.press('Escape');
+  await step(2);
+  await expect(page.getByTestId('pause')).toBeVisible();
+  await page.getByTestId('pause-menu').click();
+  await step(2);
+  expect(await page.evaluate(() => (window as any).__VOID__.state())).toBe('menu');
+  await page.evaluate(() => (window as any).__VOID__.resume());
+  expect(errors, errors.join('\n')).toEqual([]);
+});

@@ -21,3 +21,8 @@
   `src/config/constants.ts`. Shader black hole bekerja dalam satuan Rs.
 - Tambah `?debug` di URL (atau tekan tombol backtick `` ` ``) untuk membuka lil-gui + stats-gl.
 - API debug untuk tes otomatis tersedia di `window.__VOID__` (lihat `src/core/DebugApi.ts`).
+- Pesawat: hidung menghadap −Z, 1 unit = 1 m. Efek menempel ke anchor bernama `engineL`, `engineR`,
+  `navL`, `navR`, `navTail`, `beacon`, `cockpit` (lihat `src/world/ship/ShipModel.ts`). Model GLB
+  dari Blender wajib punya empty dengan nama yang sama.
+- Kamera: `CameraRig` (chase / cockpit / cinematic). Tes kontrol memakai `__VOID__.ship()` dan
+  `__VOID__.mouse(dx, dy)` (gerakan mouse sintetis tanpa Pointer Lock).

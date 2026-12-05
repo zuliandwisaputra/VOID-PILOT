@@ -84,6 +84,8 @@ const id = {
   'hud.phaseBanner1': 'Lolos dari sabuk asteroid',
   'hud.phaseBanner2': 'Bertahan di medan gravitasi',
   'hud.phaseBanner3': 'Terjun melewati event horizon',
+  'hud.controlsHint': 'Mouse arah · W/S gas/rem · A/D roll · Shift boost · C kamera · Esc jeda',
+  'hud.throttle': 'Gas',
 
   'pause.title': 'Jeda',
   'pause.resume': 'Lanjutkan',
@@ -236,6 +238,8 @@ const en: Record<StringKey, string> = {
   'hud.phaseBanner1': 'Escape the asteroid belt',
   'hud.phaseBanner2': 'Survive the gravity well',
   'hud.phaseBanner3': 'Dive through the event horizon',
+  'hud.controlsHint': 'Mouse steer · W/S throttle/brake · A/D roll · Shift boost · C camera · Esc pause',
+  'hud.throttle': 'Throttle',
 
   'pause.title': 'Paused',
   'pause.resume': 'Resume',

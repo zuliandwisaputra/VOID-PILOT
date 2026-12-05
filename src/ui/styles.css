@@ -1293,6 +1293,57 @@ input[type='range']::-moz-range-thumb {
   z-index: 40 !important;
 }
 
+/* ── Instrumen terbang (Sesi 3) ─────────────────────────────────────────── */
+.hud .crosshair {
+  left: 0;
+  top: 0;
+}
+.stick-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  background: var(--holo);
+  box-shadow: var(--glow);
+  transform: rotate(45deg);
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+.hud .click-to-fly {
+  cursor: pointer;
+}
+.controls-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--hud-pad) + 4px);
+  transform: translate(-50%, 8px);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--holo-dim);
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    opacity 0.8s var(--ease-out),
+    transform 0.8s var(--ease-out);
+}
+.controls-hint.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.pause .panel {
+  width: min(380px, 92vw);
+}
+.pause-list {
+  display: grid;
+  gap: 10px;
+}
+.pause-list .btn {
+  width: 100%;
+  text-align: left;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

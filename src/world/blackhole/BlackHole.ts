@@ -14,6 +14,7 @@ import {
   ShaderMaterial,
   Vector3,
   WebGLRenderTarget,
+  BackSide,
   type CubeTexture,
   type PerspectiveCamera,
   type Texture,
@@ -23,7 +24,9 @@ import { BLACK_HOLE } from '../../config/constants';
 import type { GraphicsPreset } from '../../config/presets';
 import compositeFrag from '../../shaders/blackholeComposite.frag';
 import lensingFrag from '../../shaders/blackhole.frag';
+import envFrag from '../../shaders/blackholeEnv.frag';
 import fullscreenVert from '../../shaders/fullscreen.vert';
+import skyVert from '../../shaders/sky.vert';
 
 /** Segitiga layar penuh yang dipakai bersama. */
 export function createFullscreenTriangle(): BufferGeometry {
@@ -196,32 +199,38 @@ export class BlackHole {
     return out.set(0, 1, 0).applyMatrix3(this.diskRotation3);
   }
 
-  /** Isi uniform dari kamera lalu render pass lensing ke target. */
-  renderLensing(renderer: WebGLRenderer, camera: PerspectiveCamera, target: WebGLRenderTarget | null = this.target, activeCubeFace = 0): void {
+  /** Salin parameter ke uniform bersama (dipakai pass layar & environment map). */
+  private syncUniforms(): void {
     const u = this.lensMaterial.uniforms;
     const p = this.params;
     this.updateDiskFrame();
-    camera.updateMatrixWorld();
-    this.camRot3.setFromMatrix4(camera.matrixWorld);
-    this.viewToBH.multiplyMatrices(this.diskRotation3T, this.camRot3);
-    u.uInvProj.value.copy(camera.projectionMatrixInverse);
-    u.uViewToBH.value.copy(this.viewToBH);
     u.uBHToWorld.value.copy(this.diskRotation3);
-    u.uCamPos.value
-      .setFromMatrixPosition(camera.matrixWorld)
-      .sub(this.position)
-      .divideScalar(this.rs)
-      .applyMatrix3(this.diskRotation3T);
     u.uTime.value = this.time;
     u.uSteps.value = Math.round(p.steps);
     // Langkah lebih sedikit = langkah lebih panjang supaya sinar tetap sampai tujuan.
-    u.uStepScale.value = Math.min(0.25, Math.max(0.02, 12 / Math.max(16, p.steps)));
+    u.uStepScale.value = stepScaleFor(p.steps);
     u.uDiskBrightness.value = p.diskBrightness;
     u.uDoppler.value = p.doppler;
     u.uDiskSpeed.value = p.diskSpeed;
     u.uPhotonRing.value = p.photonRing;
     u.uHaze.value = p.haze;
     u.uLensing.value = p.lensing ? 1 : 0;
+  }
+
+  /** Isi uniform dari kamera lalu render pass lensing ke target. */
+  renderLensing(renderer: WebGLRenderer, camera: PerspectiveCamera, target: WebGLRenderTarget | null = this.target, activeCubeFace = 0): void {
+    const u = this.lensMaterial.uniforms;
+    this.syncUniforms();
+    camera.updateMatrixWorld();
+    this.camRot3.setFromMatrix4(camera.matrixWorld);
+    this.viewToBH.multiplyMatrices(this.diskRotation3T, this.camRot3);
+    u.uInvProj.value.copy(camera.projectionMatrixInverse);
+    u.uViewToBH.value.copy(this.viewToBH);
+    u.uCamPos.value
+      .setFromMatrixPosition(camera.matrixWorld)
+      .sub(this.position)
+      .divideScalar(this.rs)
+      .applyMatrix3(this.diskRotation3T);
 
     const prevTarget = renderer.getRenderTarget();
     renderer.setRenderTarget(target, activeCubeFace);
@@ -232,7 +241,44 @@ export class BlackHole {
     cu.uInvProj.value.copy(camera.projectionMatrixInverse);
     cu.uProj.value.copy(camera.projectionMatrix);
     cu.uRs.value = this.rs;
-    cu.uSkyIntensity.value = p.skyIntensity;
+    cu.uSkyIntensity.value = this.params.skyIntensity;
+  }
+
+  /**
+   * Material untuk cubemap environment (lihat EnvProbe). Uniform piringan
+   * dibagi bersama dengan pass layar, jadi pengaturan lil-gui ikut berlaku.
+   */
+  createEnvMaterial(): ShaderMaterial {
+    const lu = this.lensMaterial.uniforms;
+    const shared = ['uBHToWorld', 'uTime', 'uDiskInner', 'uDiskOuter', 'uDiskBrightness', 'uDoppler', 'uDiskSpeed', 'uDiskOctaves', 'uPhotonRing', 'uHaze', 'uLensing'];
+    const uniforms: Record<string, { value: unknown }> = {
+      uSteps: { value: 64 },
+      uStepScale: { value: stepScaleFor(64) },
+      uCamPos: { value: new Vector3() },
+      uWorldToBH: { value: new Matrix3() },
+      uSky: this.compositeMaterial.uniforms.uSky,
+      uSkyIntensity: this.compositeMaterial.uniforms.uSkyIntensity,
+    };
+    for (const k of shared) uniforms[k] = lu[k];
+    return new ShaderMaterial({
+      vertexShader: skyVert,
+      fragmentShader: envFrag,
+      side: BackSide,
+      depthTest: false,
+      depthWrite: false,
+      uniforms,
+    });
+  }
+
+  /** Perbarui uniform material environment untuk probe di `worldPos`. */
+  updateEnvMaterial(material: ShaderMaterial, worldPos: Vector3, steps: number): void {
+    this.syncUniforms();
+    const u = material.uniforms;
+    u.uSteps.value = Math.round(steps);
+    u.uStepScale.value = stepScaleFor(steps);
+    u.uWorldToBH.value.copy(this.diskRotation3T);
+    u.uCamPos.value.copy(worldPos).sub(this.position).divideScalar(this.rs).applyMatrix3(this.diskRotation3T);
+    this.compositeMaterial.uniforms.uSkyIntensity.value = this.params.skyIntensity;
   }
 
   dispose(): void {
@@ -240,4 +286,8 @@ export class BlackHole {
     this.lensMaterial.dispose();
     this.compositeMaterial.dispose();
   }
+}
+
+function stepScaleFor(steps: number): number {
+  return Math.min(0.25, Math.max(0.02, 12 / Math.max(16, steps)));
 }

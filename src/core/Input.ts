@@ -35,6 +35,9 @@ export class Input {
   private mouseDX = 0;
   private mouseDY = 0;
   private padPrev: boolean[] = [];
+  /** Delta mouse sintetis (tes otomatis / debug), dipakai walau pointer tidak terkunci. */
+  private injectedX = 0;
+  private injectedY = 0;
   private _pointerLocked = false;
   /** Saat false, gameplay tidak menerima input (mis. saat benchmark). */
   enabled = true;
@@ -101,8 +104,8 @@ export class Input {
   /** Kumpulkan input frame ini. Panggil sekali di awal frame. */
   poll(): ControlState {
     const s = this.state;
-    s.mouseX = this._pointerLocked ? this.mouseDX : 0;
-    s.mouseY = this._pointerLocked ? this.mouseDY : 0;
+    s.mouseX = (this._pointerLocked ? this.mouseDX : 0) + this.injectedX;
+    s.mouseY = (this._pointerLocked ? this.mouseDY : 0) + this.injectedY;
     s.roll = (this.isDown('KeyA') ? 1 : 0) - (this.isDown('KeyD') ? 1 : 0);
     s.throttle = (this.isDown('KeyW') || this.isDown('ArrowUp') ? 1 : 0) - (this.isDown('KeyS') || this.isDown('ArrowDown') ? 1 : 0);
     s.boost = this.isDown('ShiftLeft') || this.isDown('ShiftRight');
@@ -145,11 +148,19 @@ export class Input {
     for (let i = 0; i < b.length; i++) this.padPrev[i] = !!b[i]?.pressed;
   }
 
+  /** Suntikkan gerakan mouse (piksel) untuk frame berikutnya — dipakai tes otomatis. */
+  injectMouse(dx: number, dy: number): void {
+    this.injectedX += dx;
+    this.injectedY += dy;
+  }
+
   /** Reset delta & edge. Panggil di akhir frame. */
   endFrame(): void {
     this.pressed.clear();
     this.mouseDX = 0;
     this.mouseDY = 0;
+    this.injectedX = 0;
+    this.injectedY = 0;
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {

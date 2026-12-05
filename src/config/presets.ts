@@ -89,7 +89,7 @@ export const PRESETS: Record<PresetId, GraphicsPreset> = {
     envInterval: 0,
     msaa: 0,
     asteroidLodBias: 40,
-    trailParticles: 400,
+    trailParticles: 700,
   },
   medium: {
     id: 'medium',
@@ -112,7 +112,7 @@ export const PRESETS: Record<PresetId, GraphicsPreset> = {
     envInterval: 2.0,
     msaa: 0,
     asteroidLodBias: 60,
-    trailParticles: 800,
+    trailParticles: 1_600,
   },
   high: {
     id: 'high',
@@ -135,7 +135,7 @@ export const PRESETS: Record<PresetId, GraphicsPreset> = {
     envInterval: 1.0,
     msaa: 0,
     asteroidLodBias: 80,
-    trailParticles: 1500,
+    trailParticles: 3_000,
   },
   ultra: {
     id: 'ultra',
@@ -158,7 +158,7 @@ export const PRESETS: Record<PresetId, GraphicsPreset> = {
     envInterval: 0.5,
     msaa: 4,
     asteroidLodBias: 110,
-    trailParticles: 2500,
+    trailParticles: 5_000,
   },
   insane: {
     id: 'insane',
@@ -181,7 +181,7 @@ export const PRESETS: Record<PresetId, GraphicsPreset> = {
     envInterval: 0.25,
     msaa: 4,
     asteroidLodBias: 160,
-    trailParticles: 4000,
+    trailParticles: 9_000,
   },
 };
 

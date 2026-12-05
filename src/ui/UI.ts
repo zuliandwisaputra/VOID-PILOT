@@ -1,13 +1,14 @@
 import type { Settings } from '../core/Settings';
 import { CreditsScreen } from './CreditsScreen';
 import { FpsBadge } from './FpsBadge';
+import { HudScreen } from './HudScreen';
 import { getLanguage, onLanguageChange, setLanguage, translateTree } from './i18n';
 import { LoadingScreen } from './LoadingScreen';
 import { MenuScreen, type MenuActions } from './MenuScreen';
 import { NoticeScreen } from './NoticeScreen';
+import { PauseScreen } from './PauseScreen';
 import { SettingsScreen, type SettingsHost } from './SettingsScreen';
 import type { Screen } from './dom';
-
 
 /** Akar UI: memegang semua layar HTML/CSS di atas canvas. */
 export class UI {
@@ -17,6 +18,8 @@ export class UI {
   readonly settingsScreen: SettingsScreen;
   readonly credits: CreditsScreen;
   readonly notice: NoticeScreen;
+  readonly hud: HudScreen;
+  readonly pause: PauseScreen;
   readonly fps: FpsBadge;
   private readonly screens: Screen[] = [];
 
@@ -25,6 +28,8 @@ export class UI {
     setLanguage(settings.get('language'));
     document.documentElement.lang = getLanguage();
     this.loading = this.add(new LoadingScreen());
+    this.hud = this.add(new HudScreen());
+    this.pause = this.add(new PauseScreen());
     this.menu = this.add(new MenuScreen(menuActions));
     this.settingsScreen = this.add(new SettingsScreen(settingsHost));
     this.credits = this.add(new CreditsScreen(onCreditsBack));

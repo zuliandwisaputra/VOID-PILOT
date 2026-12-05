@@ -22,6 +22,25 @@ export function installDebugApi(app: App): void {
       return app.renderer.canvas.toDataURL('image/png');
     },
     resume: () => app.loop.start(),
+    /** Status pesawat untuk tes kontrol. */
+    ship: () => {
+      const s = app.world.ship;
+      return {
+        x: s.position.x,
+        y: s.position.y,
+        z: s.position.z,
+        speed: s.speed,
+        targetSpeed: s.targetSpeed,
+        boost: s.boost,
+        energy: s.energy,
+        forward: s.forward.toArray(),
+        up: s.up.toArray(),
+        camera: app.world.rig.mode,
+        fov: app.camera.fov,
+      };
+    },
+    /** Gerakkan mouse sintetis (piksel) — tes kontrol tanpa Pointer Lock. */
+    mouse: (dx: number, dy: number) => app.input.injectMouse(dx, dy),
   };
   (window as unknown as { __VOID__: typeof api }).__VOID__ = api;
 }

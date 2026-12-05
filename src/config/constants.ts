@@ -26,7 +26,7 @@ export const BLACK_HOLE = {
   /** Kemiringan default piringan (derajat) terhadap bidang XZ dunia. */
   diskTiltDeg: 0,
   /** Kecerahan piringan (pengali emisi HDR). */
-  diskBrightness: 1.0,
+  diskBrightness: 0.62,
   /** Kekuatan Doppler beaming 0..1. */
   doppler: 0.85,
   /** Kecepatan rotasi animasi piringan. */

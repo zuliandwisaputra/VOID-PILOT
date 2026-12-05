@@ -1,7 +1,7 @@
 import type { App, StateId } from '../core/App';
 import type { GameState } from '../core/StateMachine';
 
-/** State loading: siapkan aset & shader, lalu ke menu. */
+/** State loading: bake langit, kompilasi shader, siapkan dunia, lalu ke menu. */
 export class LoadingScene implements GameState<StateId> {
   readonly id = 'loading' as const;
 
@@ -10,16 +10,21 @@ export class LoadingScene implements GameState<StateId> {
   enter(): void {
     const { ui } = this.app;
     ui.only(ui.loading);
-    ui.loading.set(0.2, 'loading.shaders');
+    ui.loading.set(0.02, 'loading.title');
     void this.run();
   }
 
   private async run(): Promise<void> {
-    const { ui } = this.app;
-    await new Promise((r) => setTimeout(r, 250));
-    ui.loading.set(1, 'loading.ready');
-    await new Promise((r) => setTimeout(r, 200));
-    this.app.states.go('menu');
+    const { ui, world } = this.app;
+    try {
+      await world.init((p, step) => ui.loading.set(p, step));
+      ui.loading.set(1, 'loading.ready');
+      await new Promise((r) => setTimeout(r, 250));
+      this.app.states.go('menu');
+    } catch (err) {
+      console.error(err);
+      ui.notice.present('error.context.title', 'error.context.body', [{ key: 'error.reload', primary: true, onClick: () => location.reload() }]);
+    }
   }
 
   exit(): void {}

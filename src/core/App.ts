@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Scene } from 'three';
 import { CAMERA, STORAGE_KEYS } from '../config/constants';
-import { getPreset, type GraphicsPreset, type PresetId } from '../config/presets';
+import { getPreset, isPresetId, type GraphicsPreset, type PresetId } from '../config/presets';
 import { BenchmarkScene } from '../scenes/BenchmarkScene';
 import { GameScene } from '../scenes/GameScene';
 import { LoadingScene } from '../scenes/LoadingScene';
@@ -45,7 +45,9 @@ export class App {
 
   constructor(stage: HTMLElement, uiRoot: HTMLElement, caps: Capabilities) {
     this.caps = caps;
-    this.preset = getPreset(this.settings.get('preset'));
+    // `?preset=low` di URL memaksa preset untuk sesi ini saja (tes & link berbagi).
+    const forced = new URLSearchParams(location.search).get('preset');
+    this.preset = getPreset(isPresetId(forced) ? forced : this.settings.get('preset'));
     this.renderer = new Renderer(stage);
     this.input = new Input(this.renderer.canvas);
     this.camera = new PerspectiveCamera(CAMERA.fov, window.innerWidth / window.innerHeight, CAMERA.near, CAMERA.far);
@@ -149,7 +151,7 @@ export class App {
     this.frameStats.push(frameMs);
     this.input.poll();
     this.states.update(dt, time);
-    this.world.render();
+    this.world.render(dt);
     this.ui.fps.update(this.frameStats.fps, this.frameStats.frameMs);
     this.input.endFrame();
     this.debug.end();

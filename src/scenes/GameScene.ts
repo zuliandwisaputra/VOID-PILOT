@@ -15,6 +15,6 @@ export class GameScene implements GameState<StateId> {
 
   update(dt: number): void {
     if (this.app.input.state.pausePressed) this.app.states.go('menu');
-    this.app.world.update(dt);
+    this.app.world.update(dt, dt);
   }
 }

@@ -18,7 +18,7 @@ async function waitForState(page: Page, state: string): Promise<void> {
 
 test('halaman terbuka, menu & FPS tampil, tanpa error console', async ({ page }) => {
   const errors = trackErrors(page);
-  await page.goto('/?low');
+  await page.goto('/?preset=low');
   await waitForState(page, 'menu');
   await expect(page.getByTestId('menu-play')).toBeVisible();
   await expect(page.getByTestId('fps')).toBeVisible();
@@ -29,7 +29,7 @@ test('halaman terbuka, menu & FPS tampil, tanpa error console', async ({ page })
 
 test('preset bisa diganti lewat Pengaturan dan GUI debug', async ({ page }) => {
   const errors = trackErrors(page);
-  await page.goto('/?debug');
+  await page.goto('/?debug&preset=low');
   await waitForState(page, 'menu');
   await expect(page.getByTestId('debug-gui')).toBeVisible();
   await page.getByTestId('menu-settings').click();

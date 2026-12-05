@@ -53,7 +53,7 @@ export class EngineFlame {
 
   constructor(
     anchor: Object3D,
-    private readonly radius: number,
+    private radius: number,
     seed: number,
   ) {
     const edge = new Color(PALETTE.engine);
@@ -106,6 +106,11 @@ export class EngineFlame {
     const flicker = 0.92 + 0.08 * Math.sin(time * 53 + this.radius * 10) * Math.sin(time * 31);
     this.glowMat.uniforms.uIntensity.value = (0.45 + power * 0.95) * flicker;
     this.glowMat.uniforms.uSize.value = r * (2.8 + thrust * 0.7 + boost * 2.4);
+  }
+
+  /** Radius mulut nozzle baru (saat model pesawat diganti). */
+  setRadius(radius: number): void {
+    this.radius = radius;
   }
 
   setVisible(v: boolean): void {

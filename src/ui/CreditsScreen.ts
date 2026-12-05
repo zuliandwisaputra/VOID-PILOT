@@ -20,6 +20,7 @@ export const CREDITS: Credit[] = [
   { who: 'GSAP', what: 'Animasi kamera sinematik — GSAP Standard License (gratis).', url: 'https://gsap.com' },
   { who: 'lil-gui · stats-gl', what: 'Alat debug — lisensi MIT.' },
   { who: 'Draco', what: 'Kompresi geometri Google — Apache 2.0.', url: 'https://google.github.io/draco/' },
+  { who: 'glTF Transform', what: 'Pipeline kompresi model pesawat (Draco) — lisensi MIT.', url: 'https://gltf-transform.dev' },
   { who: 'Inspirasi ilmiah', what: 'Lensing gravitasi mengikuti persamaan geodesik foton Schwarzschild; temperatur piringan mengikuti profil Shakura–Sunyaev.' },
 ];
 

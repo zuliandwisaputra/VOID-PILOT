@@ -52,7 +52,7 @@ export interface ShipModelParts {
 }
 
 /** Tambahkan garis panel prosedural ke material PBR (shader di src/shaders/chunks). */
-function withPanels<T extends MeshStandardMaterial>(material: T, size: [number, number], groove = 1): T {
+export function withPanels<T extends MeshStandardMaterial>(material: T, size: [number, number], groove = 1): T {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPanelSize = { value: new Vector2(size[0], size[1]) };
     shader.uniforms.uPanelGroove = { value: groove };
@@ -407,6 +407,23 @@ function instrumentTexture(kind: number): CanvasTexture {
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   return tex;
+}
+
+/** Interior kokpit untuk model GLB (dibangun di sini, bukan di Blender). */
+export function createCockpitInterior(): { group: Group; dispose(): void } {
+  const geometries: BufferGeometry[] = [];
+  const materials: Material[] = [];
+  const group = buildCockpitInterior(geometries, materials);
+  return {
+    group,
+    dispose() {
+      for (const g of geometries) g.dispose();
+      for (const m of materials) {
+        (m as MeshBasicMaterial).map?.dispose();
+        m.dispose();
+      }
+    },
+  };
 }
 
 /**

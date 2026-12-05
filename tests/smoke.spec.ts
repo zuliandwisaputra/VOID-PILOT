@@ -52,6 +52,8 @@ interface ShipInfo {
   up: [number, number, number];
   camera: string;
   fov: number;
+  model: string;
+  triangles: number;
 }
 
 test('pesawat bisa diterbangkan dengan semua kontrol (Sesi 3)', async ({ page }) => {
@@ -83,6 +85,10 @@ test('pesawat bisa diterbangkan dengan semua kontrol (Sesi 3)', async ({ page })
 
   const s0 = await ship();
   expect(s0.speed).toBeGreaterThan(100);
+  // Model Blender (GLB + Draco) termuat, bukan placeholder, dan di bawah batas segitiga.
+  expect(s0.model).toBe('ship-gltf');
+  expect(s0.triangles).toBeGreaterThan(20_000);
+  expect(s0.triangles).toBeLessThanOrEqual(60_000);
 
   // W = gas
   await page.keyboard.down('KeyW');

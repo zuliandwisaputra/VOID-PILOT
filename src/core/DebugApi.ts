@@ -1,5 +1,6 @@
-import { Vector3 } from 'three';
+import { Vector3, type Mesh, type Object3D } from 'three';
 import { MISSION } from '../config/constants';
+import { buildPlaceholderShip } from '../world/ship/ShipModel';
 import type { App } from './App';
 
 const _v = new Vector3();
@@ -9,6 +10,16 @@ const _t = new Vector3();
  * API kecil di `window.__VOID__` untuk tes otomatis (Playwright) dan debugging
  * dari console browser.
  */
+/** Jumlah segitiga semua mesh di bawah `root` (untuk tes model pesawat). */
+function countTriangles(root: Object3D): number {
+  let n = 0;
+  root.traverse((o) => {
+    const g = (o as Mesh).isMesh ? (o as Mesh).geometry : null;
+    if (g) n += (g.index ? g.index.count : g.attributes.position.count) / 3;
+  });
+  return n;
+}
+
 export function installDebugApi(app: App): void {
   const api = {
     app,
@@ -42,7 +53,17 @@ export function installDebugApi(app: App): void {
         up: s.up.toArray(),
         camera: app.world.rig.mode,
         fov: app.camera.fov,
+        /** 'ship-gltf' = model Blender, 'ship-placeholder' = cadangan. */
+        model: s.model.root.name,
+        triangles: countTriangles(s.model.exterior),
       };
+    },
+    /** Ganti model pesawat (perbandingan performa): 'gltf' = Blender, 'placeholder' = cadangan. */
+    shipModel: async (kind: 'gltf' | 'placeholder') => {
+      const ship = app.world.ship;
+      if (kind === 'placeholder') ship.setModel(buildPlaceholderShip());
+      else await ship.loadModel();
+      return ship.model.root.name;
     },
     /** Gerakkan mouse sintetis (piksel) — tes kontrol tanpa Pointer Lock. */
     mouse: (dx: number, dy: number) => app.input.injectMouse(dx, dy),

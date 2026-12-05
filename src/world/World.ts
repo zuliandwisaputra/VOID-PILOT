@@ -66,6 +66,8 @@ export class World {
     this.bakeRocks(preset);
     progress(0.55, 'loading.ship');
     await nextFrame();
+    // Model Blender (GLB + Draco); placeholder tetap dipakai jika gagal.
+    await this.ship.loadModel();
     progress(0.65, 'loading.shaders');
     await nextFrame();
     // Kompilasi semua shader (termasuk pesawat & partikel) supaya tidak tersendat saat misi dimulai.

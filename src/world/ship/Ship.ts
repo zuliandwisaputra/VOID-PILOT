@@ -3,7 +3,8 @@ import { PALETTE, SHIP } from '../../config/constants';
 import type { ControlState } from '../../core/Input';
 import { EngineFlame } from './EngineFlame';
 import { NavLights } from './NavLights';
-import { buildPlaceholderShip, type ShipAnchor, type ShipModelParts } from './ShipModel';
+import { loadShipModel } from './ShipGltf';
+import { buildPlaceholderShip, SHIP_ANCHORS, type ShipAnchor, type ShipModelParts } from './ShipModel';
 
 export interface FlightOptions {
   /** Pengali sensitivitas mouse dari Pengaturan. */
@@ -238,6 +239,38 @@ export class Ship {
   setCockpitView(on: boolean): void {
     this.model.cockpitInterior.visible = on;
     this.model.exterior.visible = !on;
+  }
+
+  /**
+   * Muat model Blender (GLB + Draco) dan ganti placeholder. Jika gagal
+   * (mis. file tidak ada), placeholder tetap dipakai.
+   */
+  async loadModel(): Promise<boolean> {
+    try {
+      this.setModel(await loadShipModel());
+      return true;
+    } catch (err) {
+      console.warn('[VOID PILOT] Model pesawat GLB gagal dimuat, memakai placeholder.', err);
+      return false;
+    }
+  }
+
+  /** Ganti model visual; efek yang menempel di anchor ikut dipindah. */
+  setModel(parts: ShipModelParts): void {
+    const old = this.model;
+    const cockpitView = old.cockpitInterior.visible;
+    this.visual.remove(old.root);
+    this.visual.add(parts.root);
+    for (const name of SHIP_ANCHORS) {
+      const from = old.anchors[name];
+      const to = parts.anchors[name];
+      while (from.children.length > 0) to.add(from.children[0]);
+      this.anchors[name] = to;
+    }
+    for (const f of this.flames) f.setRadius(parts.nozzleRadius);
+    this.model = parts;
+    this.setCockpitView(cockpitView);
+    old.dispose();
   }
 
   dispose(): void {

@@ -7,3 +7,4 @@ playwright-report
 .DS_Store
 .vercel
 tools/blender/__pycache__
+tools/blender/out/

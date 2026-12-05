@@ -24,6 +24,9 @@
 - Pesawat: hidung menghadap −Z, 1 unit = 1 m. Efek menempel ke anchor bernama `engineL`, `engineR`,
   `navL`, `navR`, `navTail`, `beacon`, `cockpit` (lihat `src/world/ship/ShipModel.ts`). Model GLB
   dari Blender wajib punya empty dengan nama yang sama.
+- Model pesawat: dibuat skrip `tools/blender/build_ship.py` → `npm run ship` (Draco) →
+  `public/models/ship.glb`, dimuat `ShipGltf.ts` saat loading (placeholder = cadangan). Material
+  dikenali dari namanya (`Hull`, `EngineCore`, …); penyesuaian di `TWEAKS`. Lihat `tools/blender/README.md`.
 - Kamera: `CameraRig` (chase / cockpit / cinematic). Tes kontrol memakai `__VOID__.ship()` dan
   `__VOID__.mouse(dx, dy)` (gerakan mouse sintetis tanpa Pointer Lock).
 - Asteroid: `src/world/asteroids/` — 5 varian × 2 LOD (InstancedMesh), tekstur batu dibuat di GPU

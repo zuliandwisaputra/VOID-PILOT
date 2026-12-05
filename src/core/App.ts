@@ -47,6 +47,10 @@ export class App {
   readonly audioFrame: AudioFrame = { engine: false, thrust: 0, speed: 0, boost: 0, pitch: 1, proximity: 0, alarm: false, paused: false };
   /** Durasi frame terakhir (ms), untuk statistik FPS run. */
   frameMs = 0;
+  /** Dipanggil sekali tepat setelah frame dirender (mis. ambil gambar kanvas). */
+  afterRender: (() => void) | null = null;
+  /** `?preset=` di URL memaksa preset (deteksi otomatis dilewati). */
+  readonly forcedPreset: boolean;
 
   private readonly scenes: { menu: MenuScene; game: GameScene; bench: BenchmarkScene };
   private presetListeners = new Set<(p: GraphicsPreset) => void>();
@@ -55,6 +59,7 @@ export class App {
     this.caps = caps;
     // `?preset=low` di URL memaksa preset untuk sesi ini saja (tes & link berbagi).
     const forced = new URLSearchParams(location.search).get('preset');
+    this.forcedPreset = isPresetId(forced);
     this.preset = getPreset(isPresetId(forced) ? forced : this.settings.get('preset'));
     this.audio = new AudioEngine(this.settings);
     this.renderer = new Renderer(stage);
@@ -82,9 +87,7 @@ export class App {
         caps: this.caps,
         resolutionText: () => this.resolutionText(),
         setPreset: (id) => this.setPreset(id, true),
-        runAutoDetect: async () => {
-          /* diisi di Sesi 7 (deteksi otomatis) */
-        },
+        runAutoDetect: () => this.runAutoDetect('settings'),
       },
       () => this.ui.only(this.ui.menu),
     );
@@ -105,6 +108,26 @@ export class App {
   /** Scene misi (dipakai API debug/tes). */
   get gameScene(): GameScene {
     return this.scenes.game;
+  }
+
+  /** Scene VOID BENCH (dipakai API debug/tes). */
+  get benchScene(): BenchmarkScene {
+    return this.scenes.bench;
+  }
+
+  /**
+   * Deteksi otomatis saat game dibuka pertama kali (PRD), kecuali preset
+   * dipaksa lewat URL, sudah dipilih manual, atau mode screenshot.
+   */
+  shouldAutoDetect(): boolean {
+    const q = new URLSearchParams(location.search);
+    if (this.forcedPreset || q.has('shot') || q.has('noui') || q.has('nodetect')) return false;
+    return !this.settings.get('autoDetectDone') && this.settings.get('presetAuto');
+  }
+
+  /** Jalankan deteksi preset otomatis (5 detik), lalu kembali ke menu/Pengaturan. */
+  runAutoDetect(then: 'menu' | 'settings'): Promise<void> {
+    return new Promise((resolve) => this.states.go('benchmark', { mode: 'detect', then, done: resolve }));
   }
 
   start(): void {
@@ -196,6 +219,7 @@ export class App {
     }
     this.audio.update(this.audioFrame);
     this.world.render(dt);
+    if (this.afterRender) this.afterRender();
     this.ui.fps.update(this.frameStats.fps, this.frameStats.frameMs);
     this.input.endFrame();
     this.debug.end();

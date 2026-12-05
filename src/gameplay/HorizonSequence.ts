@@ -3,7 +3,7 @@ import { HORIZON, SHIP } from '../config/constants';
 import type { BlackHole } from '../world/blackhole/BlackHole';
 import type { CameraRig, CameraScript } from '../world/CameraRig';
 import type { Ship } from '../world/ship/Ship';
-import { timeDilation } from './gravity';
+import { shadowAngle, timeDilation } from './gravity';
 
 export type HorizonCaption = 'none' | 'noReturn' | 'uplink' | 'uplinkDone';
 
@@ -11,17 +11,6 @@ export type HorizonCaption = 'none' | 'noReturn' | 'uplink' | 'uplinkDone';
 const SPIRAL = 0.55;
 /** Percepatan jatuh awal (m/s²) sebelum hukum eksponensial mengambil alih. */
 const PLUNGE_ACCEL = 220;
-
-/**
- * Radius sudut bayangan black hole dilihat dari jarak r (Rs), diukur dari
- * arah menuju pusat: sin α = (3√3/2)·√(1 − 1/r)/r; di dalam bola foton
- * (r < 1,5) bayangan menutupi lebih dari setengah langit.
- */
-function shadowAngle(r: number): number {
-  const s = Math.min(1, ((3 * Math.sqrt(3)) / 2) * Math.sqrt(Math.max(0, 1 - 1 / r)) / r);
-  const a = Math.asin(s);
-  return r >= 1.5 ? a : Math.PI - a;
-}
 
 const _m = new Matrix4();
 const _v = new Vector3();

@@ -233,6 +233,11 @@ export class Effects {
     this.lightLife = life;
   }
 
+  /** Kunci seed acak (VOID BENCH: percikan identik di setiap run). */
+  reseed(seed: number): void {
+    this.rng.reset(seed);
+  }
+
   /** Hapus semua efek (restart misi). */
   clear(): void {
     (this.spawn.array as Float32Array).fill(-1e6);

@@ -1,4 +1,5 @@
 import type { Settings } from '../core/Settings';
+import { BenchIntroScreen, BenchResultsScreen, BenchRunOverlay, CalibrationScreen } from './BenchScreens';
 import { BriefingScreen } from './BriefingScreen';
 import { CreditsScreen } from './CreditsScreen';
 import { FailedScreen } from './FailedScreen';
@@ -26,6 +27,10 @@ export class UI {
   readonly briefing: BriefingScreen;
   readonly failed: FailedScreen;
   readonly results: ResultsScreen;
+  readonly benchIntro: BenchIntroScreen;
+  readonly benchRun: BenchRunOverlay;
+  readonly benchResults: BenchResultsScreen;
+  readonly calibration: CalibrationScreen;
   readonly fps: FpsBadge;
   private readonly screens: Screen[] = [];
 
@@ -38,6 +43,10 @@ export class UI {
     this.briefing = this.add(new BriefingScreen());
     this.failed = this.add(new FailedScreen());
     this.results = this.add(new ResultsScreen());
+    this.benchRun = this.add(new BenchRunOverlay());
+    this.benchIntro = this.add(new BenchIntroScreen());
+    this.benchResults = this.add(new BenchResultsScreen());
+    this.calibration = this.add(new CalibrationScreen());
     this.pause = this.add(new PauseScreen());
     this.menu = this.add(new MenuScreen(menuActions));
     this.settingsScreen = this.add(new SettingsScreen(settingsHost));

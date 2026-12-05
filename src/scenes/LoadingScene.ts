@@ -20,7 +20,8 @@ export class LoadingScene implements GameState<StateId> {
       await world.init((p, step) => ui.loading.set(p, step));
       ui.loading.set(1, 'loading.ready');
       await new Promise((r) => setTimeout(r, 250));
-      this.app.states.go('menu');
+      if (this.app.shouldAutoDetect()) void this.app.runAutoDetect('menu');
+      else this.app.states.go('menu');
     } catch (err) {
       console.error(err);
       ui.notice.present('error.context.title', 'error.context.body', [{ key: 'error.reload', primary: true, onClick: () => location.reload() }]);

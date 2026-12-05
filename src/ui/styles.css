@@ -1525,68 +1525,6 @@ input[type='range']::-moz-range-thumb {
   opacity: 1;
 }
 
-/* ── VOID BENCH ─────────────────────────────────────────────────────────── */
-.bench-hud .seg {
-  font-family: var(--font-display);
-  font-size: 13px;
-  letter-spacing: 0.16em;
-  text-shadow: var(--glow);
-}
-.bench-hud .progress {
-  width: min(520px, 60vw);
-  height: 2px;
-  background: var(--holo-ghost);
-  margin-top: 12px;
-  position: relative;
-}
-.bench-hud .progress i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--plasma);
-  box-shadow: var(--glow);
-}
-.bench-hud .progress b {
-  position: absolute;
-  top: -4px;
-  width: 1px;
-  height: 10px;
-  background: var(--holo-faint);
-}
-.bench-hud .live {
-  font-size: 34px;
-  font-weight: 300;
-}
-.bench-graph {
-  width: 100%;
-  height: 160px;
-  display: block;
-  margin-bottom: 24px;
-}
-.history {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-  margin-bottom: 24px;
-}
-.history th {
-  text-align: left;
-  font-weight: 400;
-  color: var(--holo-dim);
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--holo-faint);
-}
-.history td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--holo-ghost);
-  font-variant-numeric: tabular-nums;
-}
-.history tr.current td {
-  color: var(--corona);
-}
-.history .empty {
-  color: var(--holo-dim);
-  padding: 12px 8px;
-}
 .fine-print {
   font-size: 11px;
   color: var(--holo-dim);
@@ -1704,6 +1642,519 @@ input[type='range']::-moz-range-thumb {
 .pause-list .btn {
   width: 100%;
   text-align: left;
+}
+
+/* ── VOID BENCH ─────────────────────────────────────────────────────────────
+   Warna segmen = suhu piringan KALA: plasma (sabuk) → corona (lensing) →
+   ember (horizon). Dipakai konsisten di rute, rel kemajuan, dan grafik.
+   ────────────────────────────────────────────────────────────────────────── */
+.bench-intro {
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  padding: var(--gap) clamp(24px, 5vw, 96px);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0) 64%);
+  overflow-y: auto;
+  z-index: 20;
+}
+.bench-card {
+  width: min(560px, 92vw);
+  padding: 30px 32px 28px;
+  backdrop-filter: blur(10px) saturate(1.15);
+}
+.bench-card.panel::after {
+  background: rgba(1, 8, 13, 0.8);
+}
+.bench-wordmark {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(28px, 3.2vw, 42px);
+  letter-spacing: 0.18em;
+  margin: 0 0 10px;
+  color: var(--holo);
+  text-shadow: var(--glow);
+}
+.bench-card .lead {
+  color: var(--holo-dim);
+  line-height: 1.6;
+  margin: 0 0 20px;
+  max-width: 60ch;
+}
+.bench-notice {
+  margin: -6px 0 18px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--ember);
+  background: rgba(255, 138, 42, 0.08);
+  color: var(--corona);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.bench-route {
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.bench-route li {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  column-gap: 12px;
+  row-gap: 3px;
+  padding: 9px 12px;
+  border-left: 2px solid var(--seg);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--seg) 11%, transparent), transparent 75%);
+}
+.bench-route .n {
+  grid-row: span 2;
+  align-self: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--seg);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--seg) 55%, transparent);
+}
+.bench-route .name {
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #e6fbff;
+}
+.bench-route .span {
+  font-size: 12px;
+  color: var(--holo-dim);
+  font-variant-numeric: tabular-nums;
+}
+.bench-route .desc {
+  grid-column: 2 / 4;
+  font-size: 12px;
+  color: var(--holo-dim);
+}
+.bench-field {
+  margin-bottom: 16px;
+}
+.bench-field > .label {
+  display: block;
+  margin-bottom: 8px;
+}
+.bench-factor {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--holo-dim);
+}
+.bench-sys {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 0 0 16px;
+  font-size: 12px;
+}
+.bench-sys dt {
+  color: var(--holo-dim);
+}
+.bench-sys dd {
+  margin: 0;
+  color: #d8f6ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bench-last {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 20px;
+}
+.bench-last:empty {
+  display: none;
+}
+.bench-last .value {
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--corona);
+  text-shadow: var(--glow-ember);
+}
+.bench-last .meta {
+  font-size: 12px;
+  color: var(--holo-dim);
+}
+
+/* Overlay selama run: hanya informasi, tidak menangkap klik. */
+.screen.bench-run.is-visible {
+  pointer-events: none;
+}
+.bench-run {
+  z-index: 15;
+}
+.bench-run .tl {
+  position: absolute;
+  top: 22px;
+  left: 26px;
+}
+.bench-run .mark {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.3em;
+  color: var(--holo);
+  text-shadow: var(--glow);
+}
+.bench-run .seg {
+  margin-top: 6px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  transition: color 0.6s;
+}
+.bench-run .tr {
+  position: absolute;
+  top: 16px;
+  right: 26px;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 8px;
+  text-align: right;
+}
+.bench-run .fps-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 40px;
+  color: var(--holo);
+  text-shadow: var(--glow);
+  font-variant-numeric: tabular-nums;
+}
+.bench-run .unit {
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--holo-dim);
+}
+.bench-run .ms {
+  grid-column: 1 / 3;
+  font-size: 12px;
+  color: var(--holo-dim);
+  font-variant-numeric: tabular-nums;
+}
+.bench-run .bottom {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  bottom: 22px;
+}
+.bench-run .rail {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.bench-run .part {
+  height: 3px;
+  background: rgba(159, 232, 255, 0.14);
+  overflow: hidden;
+}
+.bench-run .part i {
+  display: block;
+  height: 100%;
+  background: var(--seg);
+  box-shadow: 0 0 8px var(--seg);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.bench-run .meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--holo-dim);
+  font-variant-numeric: tabular-nums;
+}
+.bench-run .seg-card {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.9s var(--ease-out);
+}
+.bench-run .seg-card.show {
+  opacity: 1;
+}
+.bench-run .seg-card .n {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  color: var(--seg);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--seg) 70%, transparent);
+}
+.bench-run .seg-card .name {
+  margin-top: 8px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(26px, 3.6vw, 46px);
+  letter-spacing: 0.14em;
+  color: #f1fcff;
+  text-shadow: 0 0 24px color-mix(in srgb, var(--seg) 65%, transparent);
+}
+.bench-run .countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(80px, 14vw, 180px);
+  color: var(--holo);
+  text-shadow: var(--glow);
+  opacity: 0;
+}
+.bench-run .countdown.show {
+  opacity: 0.85;
+}
+.bench-run .countdown.tick {
+  animation: bench-tick 1s var(--ease-out) both;
+}
+@keyframes bench-tick {
+  from {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.95;
+  }
+  to {
+    transform: scale(0.94);
+    opacity: 0.5;
+  }
+}
+
+/* Hasil: skor besar di tengah, grafik sebagai bintang utama. */
+.bench-results {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  padding: clamp(14px, 3vh, 36px) var(--gap);
+  overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 42%, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.84) 72%);
+  z-index: 20;
+}
+.bench-result-wrap {
+  width: min(1120px, 100%);
+  text-align: center;
+  animation: results-in 1.1s var(--ease-out) both;
+  animation-delay: 0.4s;
+}
+.bench-done {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.32em;
+  color: var(--holo-dim);
+}
+.bench-score {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(64px, 11vw, 148px);
+  line-height: 1.02;
+  letter-spacing: 0.03em;
+  color: var(--corona);
+  text-shadow:
+    0 0 40px rgba(255, 138, 42, 0.5),
+    0 0 2px rgba(255, 233, 196, 0.9);
+  font-variant-numeric: tabular-nums;
+}
+.bench-results .formula {
+  margin: 2px 0 18px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--holo-dim);
+}
+.bench-metrics {
+  display: inline-grid;
+  grid-template-columns: repeat(4, minmax(140px, 1fr));
+  gap: 1px;
+  margin-bottom: 14px;
+  background: var(--holo-ghost);
+  border: 1px solid var(--holo-ghost);
+}
+.bench-metrics .metric {
+  padding: 10px 18px;
+  text-align: left;
+  background: rgba(0, 8, 13, 0.86);
+}
+.bench-metrics .label {
+  display: block;
+  margin-bottom: 4px;
+}
+.bench-metrics .value {
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+.bench-metrics small {
+  font-family: var(--font-data);
+  font-size: 11px;
+  color: var(--holo-dim);
+  text-shadow: none;
+}
+.bench-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(250px, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+.bench-grid .panel {
+  margin: 0;
+  padding: 12px 14px;
+}
+.bench-grid .panel::after {
+  background: rgba(1, 8, 13, 0.8);
+}
+.bench-graph figcaption,
+.bench-hist h3 {
+  display: block;
+  margin: 0 0 8px;
+  font-weight: 400;
+}
+.bench-graph canvas {
+  display: block;
+  width: 100%;
+  height: clamp(150px, 24vh, 220px);
+}
+.bench-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+.bench-history li {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 10px;
+  padding: 3px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.bench-history li::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--w, 0);
+  z-index: -1;
+  background: rgba(159, 232, 255, 0.08);
+}
+.bench-history li.current::before {
+  background: rgba(255, 138, 42, 0.2);
+  box-shadow: inset 2px 0 0 var(--ember);
+}
+.bench-history .score {
+  font-weight: 600;
+  color: #e6fbff;
+}
+.bench-history .preset,
+.bench-history .fps,
+.bench-history .date {
+  color: var(--holo-dim);
+}
+.bench-history li.current .date {
+  color: var(--ember);
+}
+.bench-history li.empty {
+  display: block;
+  line-height: 1.5;
+  color: var(--holo-dim);
+}
+.bench-history li.empty::before {
+  display: none;
+}
+.bench-sys.inline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+  margin: 0 0 10px;
+}
+.bench-sys.inline dd {
+  margin-right: 14px;
+  max-width: 34ch;
+}
+.bench-results .note.vsync {
+  margin: 0 auto 12px;
+  max-width: 70ch;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ember);
+}
+.bench-results .btn-row {
+  justify-content: center;
+}
+.bench-results .btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+@media (max-width: 860px) {
+  .bench-grid {
+    grid-template-columns: 1fr;
+  }
+  .bench-metrics {
+    grid-template-columns: repeat(2, minmax(130px, 1fr));
+  }
+}
+
+/* Kalibrasi (deteksi preset otomatis) */
+.calibration {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.7));
+  z-index: 25;
+}
+.calib-card {
+  width: min(440px, 90vw);
+  padding: 26px 28px;
+}
+.calib-card h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.16em;
+  color: var(--holo);
+  text-shadow: var(--glow);
+}
+.calib-card .sub {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--holo-dim);
+}
+.calib-card .bar {
+  height: 3px;
+  overflow: hidden;
+  background: rgba(159, 232, 255, 0.14);
+}
+.calib-card .bar i {
+  display: block;
+  height: 100%;
+  background: var(--plasma);
+  box-shadow: 0 0 8px var(--plasma);
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 0.25s linear;
+}
+.calib-card .status {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--holo-dim);
+}
+.calib-card .status.done {
+  color: var(--corona);
 }
 
 @media (prefers-reduced-motion: reduce) {

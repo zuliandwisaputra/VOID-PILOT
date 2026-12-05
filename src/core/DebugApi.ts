@@ -1,4 +1,5 @@
 import { Vector3, type Mesh, type Object3D } from 'three';
+import { loadHistory } from '../benchmark/BenchMetrics';
 import { MISSION, STORAGE_KEYS } from '../config/constants';
 import { buildPlaceholderShip } from '../world/ship/ShipModel';
 import type { App } from './App';
@@ -101,6 +102,39 @@ export function installDebugApi(app: App): void {
     },
     /** Status audio: 'locked' sebelum interaksi pertama, lalu 'running'. */
     audio: () => ({ state: app.audio.state, muted: app.audio.muted, ...app.audio.meter(), ...app.audioFrame }),
+    /** Status VOID BENCH. */
+    bench: () => {
+      const b = app.benchScene;
+      const r = b.result;
+      return {
+        phase: b.phase,
+        time: b.time,
+        segment: b.path.segment,
+        shot: b.path.shot,
+        frames: b.recorder.count,
+        removed: b.corridorRemoved,
+        shareBytes: b.lastShareBytes,
+        detect: { ...b.detector.state, measured: { ...b.detector.measured } },
+        score: r?.score ?? 0,
+        overall: r?.summary.overall ?? null,
+        segments: r?.summary.segments ?? null,
+        history: loadHistory(),
+      };
+    },
+    /** Mulai VOID BENCH langsung. `speed` > 1 memendekkan run (tes). */
+    benchStart: (speed = 1) => {
+      app.benchScene.speed = speed;
+      app.states.go('benchmark', { autostart: true });
+    },
+    /** Jalankan deteksi preset otomatis. */
+    autoDetect: () => app.runAutoDetect('menu'),
+    /** Pose jalur benchmark di waktu t (tes determinisme). */
+    benchPose: (t: number) => {
+      const p = app.benchScene.path;
+      p.prepare();
+      p.evaluate(t);
+      return { ship: p.shipPos.toArray(), cam: p.camPos.toArray(), fov: p.fov, segment: p.segment, shot: p.shot, r: p.distanceRs };
+    },
     /** Skor terbaik tersimpan. */
     best: () => Number(localStorage.getItem(STORAGE_KEYS.bestScore) ?? 0) || 0,
     /** Efek layar (redshift, whiteout, chromatic aberration). */

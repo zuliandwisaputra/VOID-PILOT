@@ -322,20 +322,94 @@ export class AsteroidField {
     this.group.visible = v;
   }
 
+  /** Kecepatan aliran debris (m/s) di sekitar titik `center`. */
+  orbitVelocityAt(center: Vector3, out: Vector3): Vector3 {
+    const rho = Math.hypot(center.x, center.z);
+    if (rho <= 1) return out.set(0, 0, 0);
+    return out.set(center.z / rho, 0, -center.x / rho).multiplyScalar(orbitSpeed(rho));
+  }
+
+  /**
+   * VOID BENCH: matikan asteroid yang akan disinggung jalur tetap (pesawat &
+   * kamera), supaya kamera tidak menembus batu. Dihitung sekali sebelum run.
+   * Per sampel s: `centers` (pusat kotak), `drifts` (drift orbit), dan
+   * `probes` (probesPerSample titik xyz). Setiap titik dibandingkan sebagai
+   * kapsul dari sampel s ke s+1, jadi gerak cepat pun tidak ada yang lolos.
+   * @returns jumlah asteroid yang dimatikan
+   */
+  clearCorridor(samples: number, centers: Float32Array, drifts: Float32Array, probes: Float32Array, probesPerSample: number, clearance: number): number {
+    let removed = 0;
+    for (const l of this.layers) {
+      const L = l.box;
+      const invL = 1 / L;
+      const fadeEnd2 = l.fadeEnd * l.fadeEnd;
+      for (let s = 0; s < samples; s++) {
+        const s3 = s * 3;
+        const cx = centers[s3];
+        const cy = centers[s3 + 1];
+        const cz = centers[s3 + 2];
+        const dx0 = drifts[s3] - cx;
+        const dy0 = drifts[s3 + 1] - cy;
+        const dz0 = drifts[s3 + 2] - cz;
+        const next = Math.min(samples - 1, s + 1);
+        for (let i = 0; i < l.n; i++) {
+          if (l.alive[i] === 0) continue;
+          const i3 = i * 3;
+          let rx = l.base[i3] + dx0;
+          let ry = l.base[i3 + 1] + dy0;
+          let rz = l.base[i3 + 2] + dz0;
+          rx -= Math.floor(rx * invL + 0.5) * L;
+          ry -= Math.floor(ry * invL + 0.5) * L;
+          rz -= Math.floor(rz * invL + 0.5) * L;
+          if (rx * rx + ry * ry + rz * rz > fadeEnd2) continue;
+          const wx = cx + rx;
+          const wy = cy + ry;
+          const wz = cz + rz;
+          const reach = l.radius[i] * this.shapes[l.variant[i]].maxRadius + clearance;
+          const reach2 = reach * reach;
+          for (let p = 0; p < probesPerSample; p++) {
+            const a = (s * probesPerSample + p) * 3;
+            const b = (next * probesPerSample + p) * 3;
+            const ax = probes[a];
+            const ay = probes[a + 1];
+            const az = probes[a + 2];
+            const sx = probes[b] - ax;
+            const sy = probes[b + 1] - ay;
+            const sz = probes[b + 2] - az;
+            const qx = wx - ax;
+            const qy = wy - ay;
+            const qz = wz - az;
+            const len2 = sx * sx + sy * sy + sz * sz;
+            let u = len2 > 1e-9 ? (qx * sx + qy * sy + qz * sz) / len2 : 0;
+            u = u < 0 ? 0 : u > 1 ? 1 : u;
+            const ex = qx - sx * u;
+            const ey = qy - sy * u;
+            const ez = qz - sz * u;
+            if (ex * ex + ey * ey + ez * ez < reach2) {
+              l.alive[i] = 0;
+              removed++;
+              break;
+            }
+          }
+        }
+      }
+    }
+    return removed;
+  }
+
   /**
    * @param center pusat kotak (posisi pesawat)
    * @param camera kamera aktif (culling & LOD)
    * @param dt waktu dunia frame ini
    */
-  update(center: Vector3, camera: Camera, dt: number): void {
+  update(center: Vector3, camera: Camera, dt: number, drift: Vector3 | null = null): void {
     if (this.layers.length === 0) return;
     this.time += dt;
     // Orbit: debris mengalir searah putaran piringan, makin cepat dekat KALA.
-    const rho = Math.hypot(center.x, center.z);
-    const speed = orbitSpeed(rho);
-    if (rho > 1) this.orbitVelocity.set(center.z / rho, 0, -center.x / rho).multiplyScalar(speed);
-    else this.orbitVelocity.set(0, 0, 0);
-    this.drift.addScaledVector(this.orbitVelocity, dt);
+    this.orbitVelocityAt(center, this.orbitVelocity);
+    // VOID BENCH memberi drift dari tabel (fungsi waktu jalur, sama di setiap run).
+    if (drift) this.drift.copy(drift);
+    else this.drift.addScaledVector(this.orbitVelocity, dt);
 
     _vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_vp);

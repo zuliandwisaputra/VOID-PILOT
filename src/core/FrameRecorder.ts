@@ -11,6 +11,32 @@ export interface FrameSummary {
   avgMs: number;
 }
 
+const EMPTY: FrameSummary = { frames: 0, seconds: 0, avgFps: 0, low1Fps: 0, minFps: 0, avgMs: 0 };
+
+/**
+ * Ringkas `n` frametime pertama dari `ms` (urutan bebas). `scratch` minimal
+ * sepanjang `n` dipakai untuk mengurutkan (tanpa alokasi). FPS 1% low =
+ * rata-rata 1% frame paling lambat, dinyatakan sebagai FPS.
+ */
+export function summarizeFrames(ms: Float32Array, n: number, scratch: Float32Array): FrameSummary {
+  if (n <= 0) return { ...EMPTY };
+  let sum = 0;
+  let worst = 0;
+  for (let i = 0; i < n; i++) {
+    const v = ms[i];
+    sum += v;
+    if (v > worst) worst = v;
+  }
+  const view = scratch.subarray(0, n);
+  view.set(ms.subarray(0, n));
+  view.sort();
+  const k = Math.max(1, Math.floor(n * 0.01));
+  let slow = 0;
+  for (let i = n - k; i < n; i++) slow += view[i];
+  const avgMs = sum / n;
+  return { frames: n, seconds: sum / 1000, avgFps: 1000 / avgMs, low1Fps: 1000 / (slow / k), minFps: 1000 / worst, avgMs };
+}
+
 /**
  * Perekam frametime untuk satu run panjang (tanpa alokasi per frame).
  * Buffer ring: run yang lebih panjang dari kapasitas menyimpan frame terbaru.
@@ -49,22 +75,6 @@ export class FrameRecorder {
   }
 
   summary(): FrameSummary {
-    const n = this.count;
-    if (n === 0) return { frames: 0, seconds: 0, avgFps: 0, low1Fps: 0, minFps: 0, avgMs: 0 };
-    let sum = 0;
-    let worst = 0;
-    for (let i = 0; i < n; i++) {
-      const v = this.ms[i];
-      sum += v;
-      if (v > worst) worst = v;
-    }
-    const view = this.sortBuf.subarray(0, n);
-    view.set(this.ms.subarray(0, n));
-    view.sort();
-    const k = Math.max(1, Math.floor(n * 0.01));
-    let slow = 0;
-    for (let i = n - k; i < n; i++) slow += view[i];
-    const avgMs = sum / n;
-    return { frames: n, seconds: sum / 1000, avgFps: 1000 / avgMs, low1Fps: 1000 / (slow / k), minFps: 1000 / worst, avgMs };
+    return summarizeFrames(this.ms, this.count, this.sortBuf);
   }
 }

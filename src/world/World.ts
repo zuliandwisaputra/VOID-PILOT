@@ -1,4 +1,4 @@
-import { MathUtils } from 'three';
+import { MathUtils, type Vector3 } from 'three';
 import type { GraphicsPreset } from '../config/presets';
 import type { App } from '../core/App';
 import { PostFX } from '../postfx/PostFX';
@@ -34,6 +34,12 @@ export class World {
   readonly asteroids = new AsteroidField();
   readonly cells = new EnergyCells();
   readonly effects: Effects;
+  /**
+   * VOID BENCH: pusat sabuk asteroid (biasanya posisi pesawat) & drift orbit
+   * dari jalur tetap. null = perilaku gameplay biasa.
+   */
+  asteroidCenter: Vector3 | null = null;
+  asteroidDrift: Vector3 | null = null;
   private preset: GraphicsPreset | null = null;
   private ready = false;
   private gameplay = false;
@@ -157,7 +163,7 @@ export class World {
     this.lighting.update(ship.position, this.blackHole.position, dRs);
     this.trail.update(worldDt, ship);
     this.dust.update(this.app.camera, ship.velocity, ship.boost, this.lighting.toBlackHole);
-    this.asteroids.update(ship.position, this.app.camera, worldDt);
+    this.asteroids.update(this.asteroidCenter ?? ship.position, this.app.camera, worldDt, this.asteroidDrift);
     this.cells.update(worldDt);
     this.effects.update(worldDt);
     this.envProbe.position.copy(ship.position);

@@ -31,3 +31,14 @@ export function horizonProximity(distanceRs: number): number {
   const r = Math.min(16, Math.max(1, distanceRs));
   return Math.log(16 / r) / Math.log(16);
 }
+
+/**
+ * Radius sudut bayangan black hole dilihat dari jarak r (Rs), diukur dari
+ * arah menuju pusat: sin α = (3√3/2)·√(1 − 1/r)/r; di dalam bola foton
+ * (r < 1,5) bayangan menutupi lebih dari setengah langit.
+ */
+export function shadowAngle(r: number): number {
+  const s = Math.min(1, ((3 * Math.sqrt(3)) / 2) * Math.sqrt(Math.max(0, 1 - 1 / r)) / r);
+  const a = Math.asin(s);
+  return r >= 1.5 ? a : Math.PI - a;
+}

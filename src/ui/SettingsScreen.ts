@@ -59,6 +59,7 @@ export class SettingsScreen extends Screen {
     const autoBtn = h('button', {
       class: 'btn',
       text: this.detecting ? t('settings.autoRunning') : t('settings.auto'),
+      attrs: { 'data-testid': 'settings-autodetect' },
       on: {
         click: async () => {
           if (this.detecting) return;

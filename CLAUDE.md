@@ -39,3 +39,8 @@
   Tes: `__VOID__.horizon()`, `screenFx()`, `best()`.
 - Audio: `src/audio/` — seluruhnya prosedural (Web Audio, tanpa file). AudioContext baru dibuat setelah
   klik/tombol pertama. Nada mengikuti dilatasi waktu. Tes: `__VOID__.audio()` (state, meter dBFS).
+- Benchmark: `src/benchmark/` — `BenchPath` (CameraScript, jalur tetap 90 dtk = 3 segmen × 30 dtk, murni fungsi
+  waktu `t`), `BenchMetrics` (skor & riwayat), `FrametimeGraph`, `shareImage` (PNG 1600×900), `AutoDetect`.
+  Scene: `BenchmarkScene` (intro → warmup → run → results, juga mode `detect`). Run selalu deterministik:
+  drift asteroid dari tabel, koridor dibersihkan (`clearCorridor`), efek di-`reseed`. Tes:
+  `__VOID__.bench()`, `benchStart(speed)`, `benchPose(t)`, `autoDetect()`; `?nodetect` melewati kalibrasi.

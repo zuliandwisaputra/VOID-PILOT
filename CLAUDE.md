@@ -1,0 +1,23 @@
+# VOID PILOT — aturan proyek
+
+- Baca docs/PRD.md sebelum mengerjakan apa pun. PRD adalah sumber kebenaran proyek.
+- Stack: Vite + TypeScript + Three.js + postprocessing (pmndrs). Jangan ganti stack tanpa izin.
+- Kerjakan satu sesi per waktu sesuai bagian "Tahapan pengerjaan". Jangan lompat sesi.
+- Gunakan skill threejs-skills untuk semua kode Three.js, webapp-testing untuk tes, frontend-design untuk UI.
+- Semua angka kualitas grafis diambil dari src/config/presets.ts.
+- Shader ditulis di src/shaders/*.glsl, bukan string panjang di file TypeScript.
+- Jangan membuat objek baru (new Vector3, new Material, dll.) di dalam render loop.
+- Setelah setiap perubahan: jalankan npm run build dan tes Playwright, perbaiki semua error console.
+- Setelah perubahan visual: ambil screenshot, nilai 1–10 terhadap "Visi visual" di PRD, perbaiki jika di bawah 8.
+- Commit git di akhir setiap sesi dengan pesan yang jelas.
+- Jelaskan dalam Bahasa Indonesia santai. Zulian masih pemula di terminal, jadi tulis setiap perintah lengkap.
+
+## Catatan teknis (konvensi kode)
+
+- Perintah: `npm run dev` (server lokal), `npm run build` (cek tipe + build), `npm test` (Playwright).
+- Shader GLSL di `src/shaders/` memakai `#import nama-file;` untuk menyisipkan potongan shader lain
+  (vite-plugin-glsl). `#include <...>` tetap milik Three.js, jangan dipakai untuk file sendiri.
+- Skala dunia: 1 unit = 1 meter. Black hole KALA ada di origin; radius Schwarzschild (Rs) ada di
+  `src/config/constants.ts`. Shader black hole bekerja dalam satuan Rs.
+- Tambah `?debug` di URL (atau tekan tombol backtick `` ` ``) untuk membuka lil-gui + stats-gl.
+- API debug untuk tes otomatis tersedia di `window.__VOID__` (lihat `src/core/DebugApi.ts`).

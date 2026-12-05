@@ -135,6 +135,23 @@ export function installDebugApi(app: App): void {
       p.evaluate(t);
       return { ship: p.shipPos.toArray(), cam: p.camPos.toArray(), fov: p.fov, segment: p.segment, shot: p.shot, r: p.distanceRs };
     },
+    /** Status photo mode. */
+    photo: () => {
+      const g = app.gameScene;
+      const p = g.photo;
+      return {
+        active: app.ui.photo.visible,
+        yaw: p.yaw,
+        pitch: p.pitch,
+        distance: p.distance,
+        target: p.target.toArray(),
+        camera: app.camera.position.toArray(),
+        bytes: g.lastPhotoBytes,
+        canvas: [app.renderer.canvas.width, app.renderer.canvas.height],
+      };
+    },
+    /** Seret/zoom sintetis untuk kamera foto (tes). */
+    photoDrag: (dx: number, dy: number, wheel = 0) => app.gameScene.photo.inject(dx, dy, wheel),
     /** Skor terbaik tersimpan. */
     best: () => Number(localStorage.getItem(STORAGE_KEYS.bestScore) ?? 0) || 0,
     /** Efek layar (redshift, whiteout, chromatic aberration). */

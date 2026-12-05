@@ -18,6 +18,18 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 1500,
     assetsInlineLimit: 0,
+    rolldownOptions: {
+      output: {
+        // Pustaka pihak ketiga dipisah dari kode game: saat game di-update,
+        // browser pemain tetap memakai cache three.js & postprocessing.
+        codeSplitting: {
+          groups: [
+            { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 },
+            { name: 'vendor', test: /node_modules[\\/]/, priority: 1 },
+          ],
+        },
+      },
+    },
   },
   server: { host: true, port: 5173 },
   preview: { host: true },

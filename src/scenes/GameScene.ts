@@ -1,10 +1,13 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
+import { downloadBlob } from '../benchmark/shareImage';
 import { CAMERA, CELLS, HORIZON, MISSION, SHIP, STORAGE_KEYS } from '../config/constants';
+import { PHOTO } from '../config/presets';
 import type { App, StateId } from '../core/App';
 import { FrameRecorder } from '../core/FrameRecorder';
 import type { GameState } from '../core/StateMachine';
 import { horizonProximity } from '../gameplay/gravity';
 import { Mission } from '../gameplay/Mission';
+import { PhotoCamera } from '../gameplay/PhotoCamera';
 import { computeScore } from '../gameplay/score';
 import type { CinematicHudData, FlightHudData, MissionHudData, ScreenMarker } from '../ui/HudScreen';
 import { fmt, t } from '../ui/i18n';
@@ -82,9 +85,17 @@ export class GameScene implements GameState<StateId> {
     cellDistance: 0,
   };
   private gravityWarnTimer = 0;
+  /** Photo mode (P2): kamera bebas saat jeda. */
+  readonly photo: PhotoCamera;
+  private photoActive = false;
+  /** Frame tersisa sebelum screenshot resolusi tinggi diambil (−1 = tidak sedang mengambil). */
+  private photoCountdown = -1;
+  /** Ukuran PNG terakhir (byte), untuk tes. */
+  lastPhotoBytes = 0;
 
   constructor(private readonly app: App) {
     this.mission = new Mission(app.world);
+    this.photo = new PhotoCamera(app.renderer.canvas);
     const audio = app.audio;
     this.mission.on('phase', (p) => {
       this.app.ui.hud.showPhaseBanner(p);
@@ -136,6 +147,7 @@ export class GameScene implements GameState<StateId> {
         this.resume();
         this.beginRun(false);
       },
+      photo: () => this.enterPhoto(),
       settings: () => this.openSettings(),
       menu: () => this.app.states.go('menu'),
     };
@@ -154,6 +166,7 @@ export class GameScene implements GameState<StateId> {
 
   exit(): void {
     const { ui, world, input, camera } = this.app;
+    if (this.photoActive) this.exitPhoto(false);
     this.mission.horizon.stop();
     this.resetScreenEffects();
     this.app.audio.horizonStop(0.4);
@@ -276,6 +289,96 @@ export class GameScene implements GameState<StateId> {
     }
   }
 
+  // ── Photo mode ─────────────────────────────────────────────────────────
+
+  private enterPhoto(): void {
+    if (this.photoActive || !this.paused) return;
+    const { ui, world, camera, input } = this.app;
+    this.photoActive = true;
+    this.photoCountdown = -1;
+    input.exitPointerLock();
+    // Lepas fokus tombol Jeda supaya Enter tidak "mengklik" tombol yang tersembunyi.
+    (document.activeElement as HTMLElement | null)?.blur();
+    ui.pause.hide();
+    ui.hud.setClickToFly(false);
+    ui.hud.root.classList.add('is-hidden-by-photo');
+    ui.photo.show();
+    world.rig.rumble = 0;
+    this.photo.begin(camera, world.ship.position);
+    world.rig.setScript(this.photo, false);
+  }
+
+  private exitPhoto(showPause = true): void {
+    const { ui, world, renderer } = this.app;
+    this.photoActive = false;
+    if (this.photoCountdown >= 0) {
+      this.photoCountdown = -1;
+      this.app.afterRender = null;
+      renderer.setExtraScale(1);
+    }
+    this.photo.end();
+    // Kembali ke kamera pesawat dengan transisi halus saat permainan dilanjutkan.
+    world.rig.setScript(null, true);
+    ui.photo.hide();
+    ui.hud.root.classList.remove('is-hidden-by-photo');
+    this.sinceToggle = 0;
+    if (showPause) ui.pause.show();
+  }
+
+  private updatePhoto(dt: number): void {
+    const { input, world } = this.app;
+    const c = input.state;
+    const capturing = this.photoCountdown >= 0;
+    if (!capturing) {
+      if (c.pausePressed) {
+        this.exitPhoto();
+        world.update(dt, 0);
+        return;
+      }
+      if (c.confirmPressed) this.capturePhoto();
+      else this.photo.update(dt, input);
+    }
+    world.rig.update(dt);
+    world.update(dt, 0);
+  }
+
+  /**
+   * Screenshot resolusi tinggi: render ulang dengan pengali resolusi sementara
+   * (sisi terpanjang ±4K, lihat PHOTO di presets.ts), ambil kanvas tepat setelah
+   * frame dirender, lalu kembalikan resolusi.
+   */
+  private capturePhoto(): void {
+    const { app } = this;
+    const r = app.renderer;
+    const longSide = Math.max(window.innerWidth, window.innerHeight) * r.pixelRatio;
+    r.setExtraScale(MathUtils.clamp(PHOTO.targetLongSide / Math.max(1, longSide), 1, PHOTO.maxExtraScale));
+    app.world.post.motionBlur?.reset();
+    app.ui.photo.setBusy(true);
+    this.photoCountdown = PHOTO.settleFrames;
+    app.afterRender = () => {
+      if (this.photoCountdown-- > 0) return;
+      app.afterRender = null;
+      const src = r.canvas;
+      const snap = document.createElement('canvas');
+      snap.width = src.width;
+      snap.height = src.height;
+      snap.getContext('2d')?.drawImage(src, 0, 0);
+      r.setExtraScale(1);
+      this.photoCountdown = -1;
+      snap.toBlob((blob) => {
+        app.ui.photo.setBusy(false);
+        if (!blob) return;
+        this.lastPhotoBytes = blob.size;
+        // Jam lokal pemain (bukan UTC), mis. void-pilot-20261205-213015.png.
+        const d = new Date();
+        const p2 = (n: number) => String(n).padStart(2, '0');
+        const stamp = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+        downloadBlob(blob, `void-pilot-${stamp}.png`);
+        if (this.photoActive) app.ui.photo.saved(snap.width, snap.height);
+      }, 'image/png');
+    };
+  }
+
   private openSettings(): void {
     const { ui } = this.app;
     ui.pause.hide();
@@ -293,6 +396,10 @@ export class GameScene implements GameState<StateId> {
     this.app.audioFrame.paused = this.paused;
 
     if (this.paused) {
+      if (this.photoActive) {
+        this.updatePhoto(dt);
+        return;
+      }
       if (c.pausePressed && this.sinceToggle > 0.35) {
         if (ui.settingsScreen.visible) {
           ui.settingsScreen.hide();
@@ -308,6 +415,13 @@ export class GameScene implements GameState<StateId> {
     const canPause = mission.stage === 'flight' || mission.stage === 'briefing';
     if (c.pausePressed && this.sinceToggle > 0.35 && canPause) {
       this.pause();
+      world.update(dt, 0);
+      return;
+    }
+    // F: langsung ke photo mode (waktu membeku).
+    if (c.photoPressed && canPause) {
+      this.pause();
+      this.enterPhoto();
       world.update(dt, 0);
       return;
     }

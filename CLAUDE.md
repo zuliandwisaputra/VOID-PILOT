@@ -44,3 +44,9 @@
   Scene: `BenchmarkScene` (intro → warmup → run → results, juga mode `detect`). Run selalu deterministik:
   drift asteroid dari tabel, koridor dibersihkan (`clearCorridor`), efek di-`reseed`. Tes:
   `__VOID__.bench()`, `benchStart(speed)`, `benchPose(t)`, `autoDetect()`; `?nodetect` melewati kalibrasi.
+- Rilis (Sesi 8): photo mode = `PhotoCamera` (CameraScript orbit, `src/gameplay/`) + `PhotoScreen` (UI), dipicu
+  tombol F atau menu Jeda; screenshot dirender ulang sampai 4K lewat `Renderer.setExtraScale` (angka di `PHOTO`,
+  presets.ts). Tes: `__VOID__.photo()`, `photoDrag(dx, dy, wheel)`. Spinner `#boot` di index.html dilepas
+  `dismissBoot()` (main.ts). Deploy: `vercel.json` + panduan `docs/DEPLOY.md`; media README di `docs/media/`.
+- Skrip Playwright yang menjalankan banyak frame dengan `loop.step()`: beri jeda ke event loop (satu `evaluate`
+  per beberapa frame). Di SwiftShader, puluhan frame dalam satu panggilan sinkron menumpuk memori sampai crash.

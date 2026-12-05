@@ -4,11 +4,12 @@ import type { StringKey } from './i18n';
 export interface PauseActions {
   resume(): void;
   restart(): void;
+  photo(): void;
   settings(): void;
   menu(): void;
 }
 
-/** Layar Jeda: lanjutkan, ulangi, pengaturan, kembali ke menu. */
+/** Layar Jeda: lanjutkan, ulangi, photo mode, pengaturan, kembali ke menu. */
 export class PauseScreen extends Screen {
   private readonly buttons: HTMLButtonElement[] = [];
   /** Diisi oleh scene yang sedang aktif (game). */
@@ -19,6 +20,7 @@ export class PauseScreen extends Screen {
     const entries: [StringKey, () => void, string, boolean][] = [
       ['pause.resume', () => this.handlers?.resume(), 'resume', true],
       ['pause.restart', () => this.handlers?.restart(), 'restart', false],
+      ['pause.photo', () => this.handlers?.photo(), 'photo', false],
       ['pause.settings', () => this.handlers?.settings(), 'settings', false],
       ['pause.menu', () => this.handlers?.menu(), 'menu', false],
     ];

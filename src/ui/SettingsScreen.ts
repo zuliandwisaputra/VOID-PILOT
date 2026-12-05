@@ -58,7 +58,7 @@ export class SettingsScreen extends Screen {
     }
     const autoBtn = h('button', {
       class: 'btn',
-      text: this.detecting ? t('settings.autoRunning') : t('settings.auto'),
+      text: this.detecting ? t('settings.autoRunning') : t('settings.autoRun'),
       attrs: { 'data-testid': 'settings-autodetect' },
       on: {
         click: async () => {
@@ -131,7 +131,7 @@ export class SettingsScreen extends Screen {
       seg.append(
         h('button', {
           text: label,
-          attrs: { 'aria-pressed': String(lang === current) },
+          attrs: { 'aria-pressed': String(lang === current), 'data-testid': `lang-${lang}` },
           on: { click: () => this.host.settings.set('language', lang) },
         }),
       );

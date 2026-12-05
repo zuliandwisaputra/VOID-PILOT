@@ -24,6 +24,15 @@ function boot(): void {
     ]);
   });
   app.start();
+  dismissBoot();
+}
+
+/** Lepas layar awal statis (index.html) begitu UI game sudah tampil. */
+function dismissBoot(): void {
+  const el = document.getElementById('boot');
+  if (!el) return;
+  requestAnimationFrame(() => el.classList.add('is-done'));
+  setTimeout(() => el.remove(), 700);
 }
 
 const forceMobile = new URLSearchParams(location.search).has('mobile');
@@ -31,6 +40,7 @@ if (!caps.webgl2) {
   const notice = new NoticeScreen();
   uiRoot.append(notice.el);
   notice.present('error.webgl.title', 'error.webgl.body', [{ key: 'error.reload', primary: true, onClick: () => location.reload() }]);
+  dismissBoot();
 } else if (caps.isMobile || forceMobile) {
   const notice = new NoticeScreen();
   uiRoot.append(notice.el);
@@ -43,6 +53,7 @@ if (!caps.webgl2) {
       },
     },
   ]);
+  dismissBoot();
 } else {
   boot();
 }

@@ -10,6 +10,7 @@ import { LoadingScreen } from './LoadingScreen';
 import { MenuScreen, type MenuActions } from './MenuScreen';
 import { NoticeScreen } from './NoticeScreen';
 import { PauseScreen } from './PauseScreen';
+import { PhotoScreen } from './PhotoScreen';
 import { ResultsScreen } from './ResultsScreen';
 import { SettingsScreen, type SettingsHost } from './SettingsScreen';
 import type { Screen } from './dom';
@@ -24,6 +25,7 @@ export class UI {
   readonly notice: NoticeScreen;
   readonly hud: HudScreen;
   readonly pause: PauseScreen;
+  readonly photo: PhotoScreen;
   readonly briefing: BriefingScreen;
   readonly failed: FailedScreen;
   readonly results: ResultsScreen;
@@ -48,6 +50,7 @@ export class UI {
     this.benchResults = this.add(new BenchResultsScreen());
     this.calibration = this.add(new CalibrationScreen());
     this.pause = this.add(new PauseScreen());
+    this.photo = this.add(new PhotoScreen());
     this.menu = this.add(new MenuScreen(menuActions));
     this.settingsScreen = this.add(new SettingsScreen(settingsHost));
     this.credits = this.add(new CreditsScreen(onCreditsBack));

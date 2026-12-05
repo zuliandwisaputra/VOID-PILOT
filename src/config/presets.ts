@@ -209,3 +209,15 @@ export const AUTO_DETECT_ORDER: readonly PresetId[] = ['low', 'medium', 'high', 
 export const AUTO_DETECT_TARGET_FPS = 57; // 60 dengan toleransi jitter vsync
 /** Lama total tes deteksi otomatis, detik. */
 export const AUTO_DETECT_SECONDS = 5;
+
+/**
+ * Photo mode: screenshot dirender ulang di resolusi lebih tinggi (di semua preset).
+ * Sisi terpanjang gambar dibidik `targetLongSide` piksel (4K), dengan pengali resolusi
+ * sementara maksimum `maxExtraScale` supaya GPU lemah tidak kehabisan memori.
+ */
+export const PHOTO = {
+  targetLongSide: 3840,
+  maxExtraScale: 3,
+  /** Frame yang dirender di resolusi tinggi sebelum diambil (efek temporal sempat menyesuaikan). */
+  settleFrames: 2,
+} as const;

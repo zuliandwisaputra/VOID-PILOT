@@ -4,6 +4,7 @@ import type { ControlState } from '../../core/Input';
 import { EngineFlame } from './EngineFlame';
 import { NavLights } from './NavLights';
 import { loadShipModel } from './ShipGltf';
+import { ShipWreck } from './ShipWreck';
 import { buildPlaceholderShip, SHIP_ANCHORS, type ShipAnchor, type ShipModelParts } from './ShipModel';
 
 export interface FlightOptions {
@@ -16,6 +17,7 @@ export interface FlightOptions {
 
 const _m = new Matrix4();
 const _q = new Quaternion();
+const _q2 = new Quaternion();
 const _v = new Vector3();
 const _v2 = new Vector3();
 const UP = new Vector3(0, 1, 0);
@@ -51,6 +53,8 @@ export class Ship {
   readonly nav: NavLights;
   /** Lampu titik kecil dari api mesin (menerangi ekor & sirip). */
   readonly engineLight: PointLight;
+  /** Pesawat yang hancur berkeping (ledakan). */
+  readonly wreck = new ShipWreck();
 
   readonly velocity = new Vector3();
   /** Kecepatan sudut lokal (rad/s): x = pitch, y = yaw, z = roll. */
@@ -83,6 +87,8 @@ export class Ship {
   private bank = 0;
   private pitchTilt = 0;
   private time = 0;
+  /** Waktu animasi efek (api, lampu) — bisa melambat oleh dilatasi waktu. */
+  private fxTime = 0;
   /** Jika false, pesawat tidak menerima input (mis. sinematik). */
   controllable = true;
 
@@ -97,6 +103,7 @@ export class Ship {
     this.engineLight = new PointLight(new Color(PALETTE.engine), 0, 20, 2);
     this.engineLight.position.set(0, -0.2, 11.5);
     this.visual.add(this.engineLight);
+    this.wreck.prepare(this.model.exterior);
   }
 
   get position(): Vector3 {
@@ -127,8 +134,56 @@ export class Ship {
     this.controllable = true;
     this.alive = true;
     this.assist = 0;
+    this.thrust = 0.5;
+    if (this.wreck.active) this.wreck.reset();
+    this.setEffectsVisible(true);
     this.root.visible = true;
     this.root.updateMatrixWorld(true);
+  }
+
+  /** Api mesin, lampu navigasi & lampu mesin. */
+  private setEffectsVisible(on: boolean): void {
+    for (const f of this.flames) f.setVisible(on);
+    this.nav.setVisible(on);
+    this.engineLight.visible = on;
+  }
+
+  /**
+   * Hull habis: pesawat pecah berkeping. Bagian-bagian model terlempar
+   * (lihat ShipWreck), api mesin & lampu padam.
+   */
+  breakApart(): void {
+    this.alive = false;
+    this.controllable = false;
+    this.setEffectsVisible(false);
+    this.setCockpitView(false);
+    // Kecepatan pesawat → ruang lokal pesawat (bagian mewarisi sebagian).
+    _v.copy(this.velocity).applyQuaternion(_q.copy(this.root.quaternion).invert());
+    this.wreck.start(_v);
+  }
+
+  /**
+   * Belokkan hidung ke arah `dir` (ternormalisasi) paling banyak `rate` rad/s —
+   * tarikan KALA saat kendali hilang di Fase 3.
+   */
+  steerToward(dir: Vector3, rate: number, dt: number): void {
+    const angle = this.forward.angleTo(dir);
+    if (angle < 1e-5 || rate <= 0) return;
+    _q.setFromUnitVectors(this.forward, dir);
+    _q2.identity().slerp(_q, Math.min(1, (rate * dt) / angle));
+    this.root.quaternion.premultiply(_q2).normalize();
+    this.updateBasis();
+  }
+
+  /** Pose dari skrip (sinematik): posisi, arah hidung, arah atas, kecepatan. */
+  setPose(position: Vector3, forward: Vector3, up: Vector3, velocity: Vector3): void {
+    this.root.position.copy(position);
+    _v.copy(position).add(forward);
+    _m.lookAt(position, _v, up);
+    this.root.quaternion.setFromRotationMatrix(_m);
+    this.velocity.copy(velocity);
+    this.speed = velocity.length();
+    this.updateBasis();
   }
 
   private updateBasis(): void {
@@ -210,10 +265,14 @@ export class Ship {
     this.updateEffects(dt);
   }
 
-  /** Update api mesin & lampu (dipanggil juga saat pesawat dikendalikan skrip). */
-  updateEffects(_dt: number): void {
-    for (const f of this.flames) f.update(this.time, this.thrust, this.boost);
-    this.nav.update(this.time);
+  /**
+   * Update api mesin & lampu (dipanggil juga saat pesawat dikendalikan skrip).
+   * `dt` boleh sudah termasuk dilatasi waktu → animasi melambat/membeku.
+   */
+  updateEffects(dt: number): void {
+    this.fxTime += dt;
+    for (const f of this.flames) f.update(this.fxTime, this.thrust, this.boost);
+    this.nav.update(this.fxTime);
     const p = 0.35 + this.thrust * 0.65 + this.boost;
     this.model.engineCore.color.set(PALETTE.engine).multiplyScalar(1.6 + p * 2.8);
     this.engineLight.intensity = 10 + p * 26;
@@ -268,7 +327,9 @@ export class Ship {
       this.anchors[name] = to;
     }
     for (const f of this.flames) f.setRadius(parts.nozzleRadius);
+    if (this.wreck.active) this.wreck.reset();
     this.model = parts;
+    this.wreck.prepare(parts.exterior);
     this.setCockpitView(cockpitView);
     old.dispose();
   }

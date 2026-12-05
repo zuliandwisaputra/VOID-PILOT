@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector3, type PerspectiveCamera } from 'three';
 import { MISSION } from '../config/constants';
 import type { App, StateId } from '../core/App';
 import type { GameState } from '../core/StateMachine';
@@ -11,6 +11,21 @@ const SHOTS: Record<string, { pos: [number, number, number]; look: [number, numb
   edge: { pos: [0, 0.35, 16], look: [0, 0, 0], roll: 0 },
   top: { pos: [0, 24, 10], look: [0, 0, 0], roll: 0 },
 };
+
+const _target = new Vector3();
+
+/**
+ * Kamera mengorbit KALA dari jauh (latar menu & layar hasil). `angle` naik
+ * pelan tiap frame; elevasi sedikit bergelombang.
+ */
+export function orbitKala(camera: PerspectiveCamera, rs: number, angle: number): void {
+  const dist = 27 * rs;
+  const elev = 0.085 + Math.sin(angle * 0.7) * 0.015;
+  camera.position.set(Math.sin(angle) * Math.cos(elev) * dist, Math.sin(elev) * dist, Math.cos(angle) * Math.cos(elev) * dist);
+  _target.set(0, -0.2 * rs, 0);
+  camera.lookAt(_target);
+  camera.rotateZ(-0.12);
+}
 
 /**
  * Menu utama dengan latar black hole KALA yang berputar pelan. Kamera
@@ -31,6 +46,7 @@ export class MenuScene implements GameState<StateId> {
   }
 
   enter(): void {
+    this.app.resetAudioFrame();
     if (this.noUi) this.app.ui.only();
     else this.app.ui.only(this.app.ui.menu);
     this.app.refreshMenuInfo();
@@ -51,12 +67,7 @@ export class MenuScene implements GameState<StateId> {
       camera.rotateZ(shot.roll);
     } else {
       this.angle += dt * 0.012;
-      const dist = 27 * rs;
-      const elev = 0.085 + Math.sin(this.angle * 0.7) * 0.015;
-      camera.position.set(Math.sin(this.angle) * Math.cos(elev) * dist, Math.sin(elev) * dist, Math.cos(this.angle) * Math.cos(elev) * dist);
-      this.target.set(0, -0.2 * rs, 0);
-      camera.lookAt(this.target);
-      camera.rotateZ(-0.12);
+      orbitKala(camera, rs, this.angle);
       const w = window.innerWidth;
       const h = window.innerHeight;
       if (!this.noUi) camera.setViewOffset(w, h, w > 900 ? -w * 0.17 : 0, 0, w, h);

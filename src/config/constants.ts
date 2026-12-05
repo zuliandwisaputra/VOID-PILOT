@@ -48,6 +48,36 @@ export const MISSION = {
   horizonRs: 1.0,
 } as const;
 
+/**
+ * Dilatasi waktu (gameplay). Rumus Schwarzschild √(1 − Rs/r) dengan jarak
+ * efektif r' = 1 + (r − 1) / radiusScale, supaya perlambatan sudah terasa di
+ * Fase 2 dan "membeku" di horizon. Mengatur jam misi, partikel, dan nada audio.
+ */
+export const DILATION = {
+  radiusScale: 3,
+} as const;
+
+/** Fase 3: tarikan menuju horizon & adegan sinematik penutup (detik nyata). */
+export const HORIZON = {
+  /** Jarak (Rs) saat kendali diambil alih dan sinematik dimulai. */
+  cinematicRs: 3.4,
+  /** Batas waktu Fase 3 sebelum sinematik dipaksa mulai (pemain menjauh terus). */
+  failsafeSeconds: 75,
+  /** Laju belok otomatis maksimum ke arah KALA saat kendali hilang (rad/s). */
+  captureRate: 1.6,
+  /** Konstanta waktu pendekatan eksponensial ke horizon (pengamat jauh: r − Rs ∝ e^(−t/τ)). */
+  tau: 2.6,
+  /** Waktu pergantian shot kamera. */
+  shotB: 5.4,
+  shotC: 10.2,
+  /** Layar memutih: mulai, penuh, lalu layar hasil. */
+  whiteStart: 11.4,
+  whiteFull: 14.4,
+  end: 15.4,
+  /** Lama layar putih memudar ke pemandangan KALA di belakang layar hasil. */
+  revealSeconds: 2.6,
+} as const;
+
 /** Model penerbangan pesawat. */
 export const SHIP = {
   minSpeed: 60,

@@ -1,5 +1,5 @@
 import { Vector3, type Mesh, type Object3D } from 'three';
-import { MISSION } from '../config/constants';
+import { MISSION, STORAGE_KEYS } from '../config/constants';
 import { buildPlaceholderShip } from '../world/ship/ShipModel';
 import type { App } from './App';
 
@@ -81,9 +81,33 @@ export function installDebugApi(app: App): void {
         cells: w.cells.collected,
         collisions: m.collisions,
         time: m.time,
+        realTime: m.realTime,
         gravity: m.gravity,
+        dilation: m.dilation,
+        closestRs: m.closestRs,
+        controlScale: m.controlScale,
+        horizonTime: m.horizon.time,
+        shot: m.horizon.shot,
+        whiteout: m.horizon.whiteout,
+        uplink: m.horizon.uplink,
+        wreck: w.ship.wreck.active,
         asteroids: w.asteroids.stats,
       };
+    },
+    /** Mulai sinematik event horizon dari posisi sekarang (tes). */
+    horizon: () => {
+      app.gameScene.mission.beginHorizon();
+      return app.gameScene.mission.stage;
+    },
+    /** Status audio: 'locked' sebelum interaksi pertama, lalu 'running'. */
+    audio: () => ({ state: app.audio.state, muted: app.audio.muted, ...app.audio.meter(), ...app.audioFrame }),
+    /** Skor terbaik tersimpan. */
+    best: () => Number(localStorage.getItem(STORAGE_KEYS.bestScore) ?? 0) || 0,
+    /** Efek layar (redshift, whiteout, chromatic aberration). */
+    screenFx: () => {
+      const p = app.world.post;
+      const u = p.horizon.uniforms;
+      return { redshift: u.get('uRedshift')!.value as number, whiteout: u.get('uWhiteout')!.value as number, ca: p.caStrength };
     },
     /** Pindahkan pesawat ke jarak `rs` (Rs) di jalur misi, menghadap KALA. */
     teleport: (rs: number) => {

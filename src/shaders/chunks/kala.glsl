@@ -120,7 +120,18 @@ KalaHit traceKala(vec3 pos, vec3 dir) {
   bool absorbed = false;
   float ring = 0.0;
 
-  vec3 hv = cross(pos, dir);
+  // Pengamat diam di jarak r melihat arah sinar dengan aberasi gravitasi:
+  // komponen tangensial diperbesar 1/√(1 − Rs/r). Kecepatan awal ini memberi
+  // parameter impak b = r·sinψ/√(1 − Rs/r) dan energi orbit yang tepat, jadi
+  // bayangan tampak lebih besar dekat KALA dan di dalam bola foton langit
+  // menyempit menjadi jendela cahaya di belakang.
+  vec3 rhat = pos / rCam;
+  float vr = dot(dir, rhat);
+  float kAb = mix(1.0, inversesqrt(max(1.0 - 1.0 / max(rCam, 1.0001), 1e-4)), uLensing);
+  vec3 vel0 = rhat * vr + (dir - rhat * vr) * kAb;
+  dir = normalize(vel0);
+
+  vec3 hv = cross(pos, vel0);
   float b0 = length(hv);
 
   // ── Daerah luar (medan lemah) diselesaikan secara analitik ─────────────
@@ -144,7 +155,8 @@ KalaHit traceKala(vec3 pos, vec3 dir) {
 
   // ── Integrasi numerik lintasan foton (velocity Verlet, langkah adaptif) ─
   if (integrate) {
-    vec3 vel = dir;
+    // Di dalam bola interaksi sejak awal: pakai kecepatan awal teraberasi (tak dinormalisasi).
+    vec3 vel = rCam > rInt ? dir : vel0;
     vec3 h = cross(pos, vel);
     float h2 = dot(h, h) * uLensing;
     float r = length(pos);

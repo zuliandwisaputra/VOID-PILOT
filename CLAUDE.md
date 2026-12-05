@@ -34,3 +34,8 @@
   mengatur jarak pandang. Peta sabuk/debris di `belt.ts`. Tabrakan: `AsteroidField.collide()`.
 - Gameplay: `src/gameplay/` (Mission = tahap & fase, gravity, collisions, score). Tes memakai
   `__VOID__.mission()`, `teleport(rs)`, `ram()`, `seekCell()`, `setHull(v)`, `god(true)`.
+- Finale: `HorizonSequence` (CameraScript, 3 shot + whiteout, angka di `HORIZON` constants.ts) dipicu
+  `Mission` saat < `HORIZON.cinematicRs`; lalu `ResultsScreen`. Kehancuran pesawat: `ShipWreck`.
+  Tes: `__VOID__.horizon()`, `screenFx()`, `best()`.
+- Audio: `src/audio/` — seluruhnya prosedural (Web Audio, tanpa file). AudioContext baru dibuat setelah
+  klik/tombol pertama. Nada mengikuti dilatasi waktu. Tes: `__VOID__.audio()` (state, meter dBFS).

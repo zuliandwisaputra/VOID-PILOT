@@ -1,12 +1,13 @@
 import { Color, MathUtils, Vector3 } from 'three';
-import { CELLS, DAMAGE, MISSION, PALETTE, SHIP } from '../config/constants';
+import { CELLS, DAMAGE, HORIZON, MISSION, PALETTE, SHIP } from '../config/constants';
 import { Emitter } from '../core/Events';
 import type { BurstOptions } from '../world/particles/Effects';
 import type { World } from '../world/World';
 import { resolveImpact } from './collisions';
 import { gravityAccel, timeDilation } from './gravity';
+import { HorizonSequence } from './HorizonSequence';
 
-export type MissionStage = 'briefing' | 'flight' | 'dying' | 'failed' | 'horizon';
+export type MissionStage = 'briefing' | 'flight' | 'dying' | 'failed' | 'horizon' | 'complete';
 export type MissionPhase = 1 | 2 | 3;
 
 export interface MissionEvents extends Record<string, unknown> {
@@ -14,7 +15,10 @@ export interface MissionEvents extends Record<string, unknown> {
   hit: { damage: number; destroyed: boolean };
   cell: { index: number; value: number };
   death: null;
+  /** Ledakan susulan saat pesawat hancur (0..1 kekuatan). */
+  secondary: number;
   horizon: null;
+  complete: null;
 }
 
 const _prev = new Vector3();
@@ -34,6 +38,11 @@ const ROCKS: BurstOptions = { count: 140, speedMin: 6, speedMax: 38, color: ROCK
 const CELL_BURST: BurstOptions = { count: 90, speedMin: 10, speedMax: 52, color: CELL_COLOR, whiteMix: 0.4, sizeMin: 0.2, sizeMax: 0.55, lifeMin: 0.4, lifeMax: 1.2, drag: 1.4 };
 const EXPLOSION_FIRE: BurstOptions = { count: 800, speedMin: 18, speedMax: 210, color: new Color(1, 0.6, 0.25).multiplyScalar(6), whiteMix: 0.6, sizeMin: 0.3, sizeMax: 1.1, lifeMin: 0.7, lifeMax: 2.4, drag: 1.1 };
 const EXPLOSION_DEBRIS: BurstOptions = { count: 260, speedMin: 20, speedMax: 120, color: new Color(1, 0.3, 0.08).multiplyScalar(3), whiteMix: 0.1, sizeMin: 0.2, sizeMax: 0.6, lifeMin: 2.5, lifeMax: 5, drag: 0.25 };
+const EXPLOSION_EMBERS: BurstOptions = { count: 220, speedMin: 3, speedMax: 26, color: new Color(0.55, 0.32, 0.2).multiplyScalar(0.9), whiteMix: 0.05, sizeMin: 1.2, sizeMax: 3.2, lifeMin: 2.5, lifeMax: 6, drag: 0.6 };
+const SECONDARY_FIRE: BurstOptions = { count: 160, speedMin: 8, speedMax: 70, color: new Color(1, 0.55, 0.2).multiplyScalar(5), whiteMix: 0.5, sizeMin: 0.25, sizeMax: 0.9, lifeMin: 0.4, lifeMax: 1.4, drag: 1.4 };
+/** Ledakan susulan: waktu (detik setelah ledakan utama) & kekuatan. */
+const SECONDARY_TIMES = [0.32, 0.78, 1.3, 1.95];
+const SECONDARY_POWER = [0.8, 0.55, 0.7, 0.4];
 
 /**
  * Logika misi: tahap (briefing → terbang → mati/horizon), fase berdasarkan
@@ -60,12 +69,18 @@ export class Mission extends Emitter<MissionEvents> {
   proximity = Infinity;
   /** Waktu sejak tahap saat ini dimulai. */
   stageTime = 0;
+  /** Waktu nyata sejak masuk Fase 3. */
+  phaseTime = 0;
+  /** Sinematik event horizon (Fase 3 puncak). */
+  readonly horizon: HorizonSequence;
+  private secondaryIndex = 0;
   lastHitDamage = 0;
   /** Debug/tes: abaikan tabrakan. */
   god = false;
 
   constructor(private readonly world: World) {
     super();
+    this.horizon = new HorizonSequence(world.ship, world.blackHole, world.rig);
   }
 
   /** Mulai ulang run: pesawat di titik awal, asteroid & sel direset. */
@@ -80,7 +95,10 @@ export class Mission extends Emitter<MissionEvents> {
     this.invulnerable = 0;
     this.controlScale = 1;
     this.proximity = Infinity;
+    this.phaseTime = 0;
+    this.secondaryIndex = 0;
     this.dilation = timeDilation(this.distanceRs);
+    this.horizon.stop();
     this.world.asteroids.reset();
     this.world.cells.reset();
     this.world.effects.clear();
@@ -92,25 +110,32 @@ export class Mission extends Emitter<MissionEvents> {
   }
 
   /** Sebelum ship.update: gravitasi & kendali. */
-  preStep(_dt: number): void {
+  preStep(dt: number): void {
     const { ship, blackHole } = this.world;
     _prev.copy(ship.position);
     this.distanceRs = blackHole.distanceRs(ship.position);
     this.gravity = gravityAccel(this.distanceRs);
     _toBH.copy(blackHole.position).sub(ship.position).normalize();
     ship.externalAccel.copy(_toBH).multiplyScalar(this.gravity);
+    // Fase 3: kendali berkurang mendekati horizon, dan hidung pesawat
+    // perlahan ditarik ke arah KALA (tidak bisa kabur).
+    this.controlScale = this.phase === 3 ? MathUtils.lerp(0.35, 1, MathUtils.smoothstep(this.distanceRs, 1.6, MISSION.phase3DistanceRs)) : 1;
+    if (this.phase === 3) ship.steerToward(_toBH, HORIZON.captureRate * (1 - this.controlScale), dt);
     // Menukik ke arah KALA terasa "ditarik": kecepatan bertambah.
     ship.assist = Math.max(0, ship.forward.dot(_toBH)) * this.gravity * 3.2;
-    // Fase 3: kendali berkurang mendekati horizon.
-    this.controlScale = this.phase === 3 ? MathUtils.lerp(0.35, 1, MathUtils.smoothstep(this.distanceRs, 1.6, MISSION.phase3DistanceRs)) : 1;
   }
 
-  /** Setelah ship.update & world.update: tabrakan, sel, fase, jam. */
-  postStep(dt: number): void {
+  /**
+   * Setelah ship.update & world.update: tabrakan, sel, fase, jam.
+   * `worldDt` = dt dunia (dilatasi/slow motion) untuk puing ledakan.
+   */
+  postStep(dt: number, worldDt = dt): void {
     this.stageTime += dt;
     const { ship, blackHole, asteroids, cells, effects, rig } = this.world;
-    if (this.stage === 'dying') {
-      if (this.stageTime > 2.6) this.setStage('failed');
+    if (this.stage === 'dying' || this.stage === 'failed') {
+      ship.wreck.update(worldDt, effects);
+      this.secondaries();
+      if (this.stage === 'dying' && this.stageTime > 2.6) this.setStage('failed');
       return;
     }
     if (this.stage !== 'flight') return;
@@ -128,6 +153,7 @@ export class Mission extends Emitter<MissionEvents> {
       this.phase = phase;
       this.emit('phase', phase);
     }
+    if (this.phase === 3) this.phaseTime += dt;
     rig.rumble = this.phase >= 2 ? MathUtils.clamp((this.gravity - 6) / 36, 0, 1) : 0;
 
     // ── Tabrakan asteroid ───────────────────────────────────────────────
@@ -174,10 +200,55 @@ export class Mission extends Emitter<MissionEvents> {
       this.emit('cell', { index: ci, value: cells.values[ci] });
     }
 
-    // ── Horizon (Fase 3 penuh menyusul di Sesi 6) ──────────────────────
-    if (this.distanceRs < 1.6) {
-      this.setStage('horizon');
-      this.emit('horizon', null);
+    // ── Batas tanpa kembali: sinematik event horizon mengambil alih ─────
+    if (this.distanceRs < HORIZON.cinematicRs || (this.phase === 3 && this.phaseTime > HORIZON.failsafeSeconds)) this.beginHorizon();
+  }
+
+  /** Mulai sinematik event horizon. */
+  beginHorizon(): void {
+    if (this.stage !== 'flight') return;
+    this.phase = 3;
+    this.setStage('horizon');
+    this.world.ship.boosting = false;
+    this.horizon.start();
+    this.emit('horizon', null);
+  }
+
+  /**
+   * Tahap horizon: skrip menggerakkan pesawat (dipanggil sebelum kamera &
+   * dunia di-update). Jam misi melambat mengikuti dilatasi waktu.
+   */
+  stepHorizon(dt: number): void {
+    if (this.stage !== 'horizon') return;
+    this.stageTime += dt;
+    this.realTime += dt;
+    const h = this.horizon;
+    h.update(dt);
+    this.distanceRs = h.distanceRs;
+    this.closestRs = Math.min(this.closestRs, this.distanceRs);
+    this.dilation = h.dilation;
+    this.time += dt * this.dilation;
+    this.world.rig.rumble = h.rumble;
+    if (h.done) {
+      this.setStage('complete');
+      this.emit('complete', null);
+    }
+  }
+
+  /** Ledakan susulan dari puing terbesar. */
+  private secondaries(): void {
+    const { effects, ship } = this.world;
+    while (this.secondaryIndex < SECONDARY_TIMES.length && this.stageTime >= SECONDARY_TIMES[this.secondaryIndex]) {
+      const i = this.secondaryIndex++;
+      const power = SECONDARY_POWER[i];
+      const p = ship.wreck.piecePosition(i, _v);
+      SECONDARY_FIRE.count = Math.round(90 + power * 120);
+      effects.burst(p, SECONDARY_FIRE);
+      effects.flash(p, EXPLOSION_CORE, 10 + power * 16, 2.2, 0.45);
+      effects.shockwave(p, EXPLOSION_SHOCK, 50 + power * 90, 0.9);
+      effects.lightFlash(p, EXPLOSION_SHOCK, 1200 * power, 0.7);
+      this.world.rig.addTrauma(0.25 * power);
+      this.emit('secondary', power);
     }
   }
 
@@ -185,14 +256,15 @@ export class Mission extends Emitter<MissionEvents> {
   private explode(): void {
     const { ship, effects, rig } = this.world;
     this.setStage('dying');
-    ship.alive = false;
-    ship.controllable = false;
-    ship.setVisible(false);
+    this.secondaryIndex = 0;
+    ship.breakApart();
     const p = ship.position;
     EXPLOSION_FIRE.inherit = ship.velocity;
     effects.burst(p, EXPLOSION_FIRE);
     EXPLOSION_DEBRIS.inherit = ship.velocity;
     effects.burst(p, EXPLOSION_DEBRIS);
+    EXPLOSION_EMBERS.inherit = ship.velocity;
+    effects.burst(p, EXPLOSION_EMBERS);
     effects.flash(p, EXPLOSION_CORE, 30, 3, 0.9);
     effects.shockwave(p, EXPLOSION_SHOCK, 320, 1.9);
     effects.lightFlash(p, EXPLOSION_SHOCK, 5000, 1.8);

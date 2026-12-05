@@ -5,6 +5,14 @@ import type { Ship } from './ship/Ship';
 export type CameraMode = 'chase' | 'cockpit' | 'cinematic';
 export const CAMERA_MODES: readonly CameraMode[] = ['chase', 'cockpit', 'cinematic'];
 
+/** Kamera yang digerakkan skrip (mis. sinematik event horizon). */
+export interface CameraScript {
+  /** Isi pose kamera dunia; kembalikan FOV vertikal (derajat). */
+  pose(dt: number, pos: Vector3, quat: Quaternion): number;
+  /** true = kamera di dalam kanopi (tampilkan interior kokpit). */
+  readonly cockpit: boolean;
+}
+
 const _m = new Matrix4();
 const _v = new Vector3();
 const _v2 = new Vector3();
@@ -54,6 +62,8 @@ export class CameraRig {
   private cineShot = 0;
   private readonly cinePos = new Vector3();
   private cineInit = false;
+  private script: CameraScript | null = null;
+  private scriptFov: number = CAMERA.fov;
   /** Dipanggil setelah kamera melompat (untuk reset motion blur). */
   onCut: (() => void) | null = null;
 
@@ -85,6 +95,28 @@ export class CameraRig {
     this.cineInit = false;
   }
 
+  /**
+   * Serahkan kamera ke skrip (null = kembali ke mode biasa). Dengan `blend`,
+   * kamera dibaurkan dari pose sekarang seperti saat ganti mode.
+   */
+  setScript(script: CameraScript | null, blend = true): void {
+    this.blendFrom.offset.copy(this.camera.position).sub(this.ship.position);
+    this.blendFrom.quat.copy(this.camera.quaternion);
+    this.script = script;
+    this.blend = blend ? 0 : 1;
+    this.cineInit = false;
+  }
+
+  get scripted(): boolean {
+    return this.script !== null;
+  }
+
+  /** Potong langsung ke pose berikutnya (pergantian shot). */
+  cut(): void {
+    this.blend = 1;
+    this.onCut?.();
+  }
+
   cycle(): CameraMode {
     const i = CAMERA_MODES.indexOf(this.mode);
     this.setMode(CAMERA_MODES[(i + 1) % CAMERA_MODES.length]);
@@ -103,7 +135,7 @@ export class CameraRig {
     this.apply(dt);
     // Interior kokpit muncul saat kamera hampir sampai di kursi pilot; near
     // plane diperkecil supaya dasbor yang dekat tidak terpotong.
-    const inCockpit = this.mode === 'cockpit' && this.blend > 0.85;
+    const inCockpit = (this.script ? this.script.cockpit : this.mode === 'cockpit') && this.blend > 0.85;
     this.ship.setCockpitView(inCockpit);
     const near = inCockpit ? 0.12 : CAMERA.near;
     if (this.camera.near !== near) {
@@ -119,7 +151,9 @@ export class CameraRig {
     const follow = 1 - Math.exp(-(this.mode === 'cockpit' ? 22 : 6.5) * dt);
     this.smoothQuat.slerp(ship.quaternion, dt > 0 ? follow : 1);
 
-    if (this.mode === 'chase') {
+    if (this.script) {
+      this.scriptFov = this.script.pose(dt, pos, quat);
+    } else if (this.mode === 'chase') {
       // Jarak bertambah saat berakselerasi & boost (rasa dorongan).
       const lagTarget = MathUtils.clamp(ship.acceleration * 0.03, -1.5, 4) + ship.boost * 5;
       this.distLag = dt > 0 ? MathUtils.lerp(this.distLag, lagTarget, 1 - Math.exp(-3 * dt)) : lagTarget;
@@ -209,7 +243,7 @@ export class CameraRig {
     const shake = (this.trauma * this.trauma + boostRumble * boostRumble + rumble * rumble) * this.shakeScale;
     if (shake > 1e-4) {
       const t = this.time * 18;
-      const s = this.mode === 'cockpit' ? 0.5 : 1;
+      const s = this.mode === 'cockpit' && !this.script ? 0.5 : 1;
       _v.set(wobble(t, 1.3), wobble(t, 7.9), 0).multiplyScalar(0.55 * shake * s).applyQuaternion(cam.quaternion);
       cam.position.add(_v);
       _q.setFromAxisAngle(_v.set(wobble(t, 3.1), wobble(t, 5.4), wobble(t, 9.2) * 0.6).normalize(), 0.03 * shake * s);
@@ -218,8 +252,8 @@ export class CameraRig {
 
     // ── FOV: kick saat boost, sedikit melebar di kecepatan tinggi ──────
     const speedT = MathUtils.clamp((ship.speed - SHIP.cruiseSpeed) / (SHIP.maxSpeed - SHIP.cruiseSpeed), 0, 1);
-    const targetFov = CAMERA.fov + ship.boost * CAMERA.boostFovKick + speedT * 3 + (this.mode === 'cockpit' ? 6 : 0);
-    this.fov = dt > 0 ? MathUtils.lerp(this.fov, targetFov, 1 - Math.exp(-4 * dt)) : targetFov;
+    const targetFov = this.script ? this.scriptFov : CAMERA.fov + ship.boost * CAMERA.boostFovKick + speedT * 3 + (this.mode === 'cockpit' ? 6 : 0);
+    this.fov = dt > 0 && !this.script ? MathUtils.lerp(this.fov, targetFov, 1 - Math.exp(-4 * dt)) : targetFov;
     if (Math.abs(cam.fov - this.fov) > 0.01) {
       cam.fov = this.fov;
       cam.updateProjectionMatrix();

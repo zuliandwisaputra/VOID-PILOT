@@ -9,6 +9,7 @@ import { LoadingScreen } from './LoadingScreen';
 import { MenuScreen, type MenuActions } from './MenuScreen';
 import { NoticeScreen } from './NoticeScreen';
 import { PauseScreen } from './PauseScreen';
+import { ResultsScreen } from './ResultsScreen';
 import { SettingsScreen, type SettingsHost } from './SettingsScreen';
 import type { Screen } from './dom';
 
@@ -24,6 +25,7 @@ export class UI {
   readonly pause: PauseScreen;
   readonly briefing: BriefingScreen;
   readonly failed: FailedScreen;
+  readonly results: ResultsScreen;
   readonly fps: FpsBadge;
   private readonly screens: Screen[] = [];
 
@@ -35,6 +37,7 @@ export class UI {
     this.hud = this.add(new HudScreen());
     this.briefing = this.add(new BriefingScreen());
     this.failed = this.add(new FailedScreen());
+    this.results = this.add(new ResultsScreen());
     this.pause = this.add(new PauseScreen());
     this.menu = this.add(new MenuScreen(menuActions));
     this.settingsScreen = this.add(new SettingsScreen(settingsHost));

@@ -1,10 +1,14 @@
-import { Vector3, type PerspectiveCamera } from 'three';
-import { CAMERA, CELLS, MISSION, SHIP } from '../config/constants';
+import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
+import { CAMERA, CELLS, HORIZON, MISSION, SHIP, STORAGE_KEYS } from '../config/constants';
 import type { App, StateId } from '../core/App';
+import { FrameRecorder } from '../core/FrameRecorder';
 import type { GameState } from '../core/StateMachine';
+import { horizonProximity } from '../gameplay/gravity';
 import { Mission } from '../gameplay/Mission';
-import type { FlightHudData, MissionHudData, ScreenMarker } from '../ui/HudScreen';
+import { computeScore } from '../gameplay/score';
+import type { CinematicHudData, FlightHudData, MissionHudData, ScreenMarker } from '../ui/HudScreen';
 import { fmt, t } from '../ui/i18n';
+import { orbitKala } from './MenuScene';
 
 const _p = new Vector3();
 const _s = new Vector3();
@@ -15,7 +19,8 @@ const BRIEFING_SPEED = 45;
 
 /**
  * Misi utama: briefing → Fase 1 (sabuk asteroid) → Fase 2 (medan gravitasi)
- * → Fase 3 (event horizon, sinematik penuh di Sesi 6). Hull 0% → ledakan →
+ * → Fase 3 (event horizon: kendali berkurang, lalu sinematik terjun ke
+ * horizon) → layar memutih → layar hasil. Hull 0% → pesawat pecah & meledak →
  * layar "Misi Gagal" (Ulangi kembali ke briefing, atau Menu).
  */
 export class GameScene implements GameState<StateId> {
@@ -25,7 +30,23 @@ export class GameScene implements GameState<StateId> {
   /** Waktu (detik) sejak terakhir jeda/lanjut — mencegah Esc ganda saat lepas pointer lock. */
   private sinceToggle = 10;
   private failedShown = false;
-  private horizonTimer = 0;
+  private resultsShown = false;
+  /** Sudah memicu suara cahaya putih di sinematik. */
+  private whiteCue = false;
+  /** Waktu sejak layar hasil muncul (layar putih memudar). */
+  private revealTime = 0;
+  private orbitAngle = 0;
+  /** Frametime selama misi (statistik FPS di layar hasil). */
+  private readonly recorder = new FrameRecorder();
+  private readonly cineHud: CinematicHudData = {
+    letterbox: 0,
+    caption: 'none',
+    uplink: 0,
+    dataTB: 0,
+    dilation: 1,
+    distanceRs: 1,
+    skippable: false,
+  };
   private readonly aim = { x: 0, y: 0 };
   private readonly vel = { x: 0, y: 0 };
   private readonly hud: FlightHudData = {
@@ -64,22 +85,34 @@ export class GameScene implements GameState<StateId> {
 
   constructor(private readonly app: App) {
     this.mission = new Mission(app.world);
+    const audio = app.audio;
     this.mission.on('phase', (p) => {
       this.app.ui.hud.showPhaseBanner(p);
+      audio.phase(p);
       if (p === 2) this.gravityWarnTimer = 6;
     });
     this.mission.on('hit', ({ damage }) => {
       this.app.ui.hud.flashHit(0.35 + damage * 1.8);
       this.app.ui.hud.showToast(`${t('hud.hit')} · −${Math.round(damage * 100)}% ${t('hud.hull')}`, 1.4);
+      audio.impact(0.25 + damage * 2.2);
     });
     this.mission.on('cell', ({ value }) => {
       this.app.ui.hud.showToast(`${t('hud.cellPickup')} · +${fmt(value)} TB · ${t('hud.energyGain')} +${Math.round(CELLS.energy * 100)}%`, 2.2);
+      audio.cell();
     });
-    this.mission.on('death', () => this.app.ui.hud.flashHit(1.4));
+    this.mission.on('death', () => {
+      this.app.ui.hud.flashHit(1.4);
+      audio.explosion();
+    });
+    this.mission.on('secondary', (power) => audio.impact(power * 0.8));
     this.mission.on('horizon', () => {
-      this.horizonTimer = 3;
-      this.app.ui.hud.showToast(t('hud.horizonReached'), 3);
+      const { hud } = this.app.ui;
+      hud.clearTransient();
+      hud.setClickToFly(false);
+      hud.setCinematic(true);
+      audio.horizonStart();
     });
+    this.mission.on('complete', () => this.showResults());
   }
 
   enter(): void {
@@ -91,6 +124,10 @@ export class GameScene implements GameState<StateId> {
     ui.briefing.onSkip = () => this.startFlight();
     ui.failed.handlers = {
       retry: () => this.beginRun(true),
+      menu: () => this.app.states.go('menu'),
+    };
+    ui.results.handlers = {
+      again: () => this.beginRun(true),
       menu: () => this.app.states.go('menu'),
     };
     ui.pause.handlers = {
@@ -117,6 +154,13 @@ export class GameScene implements GameState<StateId> {
 
   exit(): void {
     const { ui, world, input, camera } = this.app;
+    this.mission.horizon.stop();
+    this.resetScreenEffects();
+    this.app.audio.horizonStop(0.4);
+    this.app.resetAudioFrame();
+    ui.hud.setCinematic(false);
+    ui.results.handlers = null;
+    camera.clearViewOffset();
     world.setGameplay(false);
     world.rig.rumble = 0;
     input.onPointerLockChange = null;
@@ -141,14 +185,22 @@ export class GameScene implements GameState<StateId> {
   private beginRun(withBriefing: boolean): void {
     const { ui, world, settings } = this.app;
     const briefing = withBriefing && !settings.get('skipBriefing');
+    this.app.camera.clearViewOffset();
+    world.setGameplay(true);
     this.mission.reset(briefing ? 'briefing' : 'flight');
     this.failedShown = false;
-    this.horizonTimer = 0;
+    this.resultsShown = false;
+    this.whiteCue = false;
     this.gravityWarnTimer = 0;
+    this.recorder.reset();
+    this.resetScreenEffects();
+    this.app.audio.horizonStop(0.3);
     this.spawn();
     ui.hud.reset();
     ui.hud.clearTransient();
+    ui.hud.setCinematic(false);
     ui.failed.hide();
+    ui.results.hide();
     if (briefing) {
       ui.only(ui.hud, ui.briefing);
       ui.hud.setMissionVisible(false);
@@ -238,6 +290,7 @@ export class GameScene implements GameState<StateId> {
     const c = input.state;
     const mission = this.mission;
     this.sinceToggle += dt;
+    this.app.audioFrame.paused = this.paused;
 
     if (this.paused) {
       if (c.pausePressed && this.sinceToggle > 0.35) {
@@ -260,7 +313,7 @@ export class GameScene implements GameState<StateId> {
     }
 
     const ship = world.ship;
-    const worldDt = dt * this.app.timeScale;
+    let worldDt = dt * this.app.timeScale;
     world.rig.shakeScale = settings.get('cameraShake');
 
     switch (mission.stage) {
@@ -284,33 +337,188 @@ export class GameScene implements GameState<StateId> {
           invertY: settings.get('invertY'),
           controlScale: mission.controlScale,
         });
+        // Dilatasi waktu: dunia di sekitar (asteroid, partikel, piringan) melambat.
+        worldDt *= mission.dilation;
         world.rig.update(dt);
         world.update(dt, worldDt);
-        mission.postStep(dt);
+        mission.postStep(dt, worldDt);
+        if (mission.stage === 'flight' && mission.phase === 3) {
+          world.rig.rumble = Math.max(world.rig.rumble, 0.35 + horizonProximity(mission.distanceRs) * 0.9);
+        }
+        this.recorder.push(this.app.frameMs);
         break;
       }
       case 'dying':
       case 'failed': {
-        // Pesawat hancur: kamera tetap, puing & ledakan berlanjut.
+        // Pesawat pecah: gerak lambat sesaat setelah ledakan, lalu normal.
+        if (mission.stage === 'dying') worldDt *= 0.22 + 0.78 * MathUtils.smoothstep(mission.stageTime, 0.1, 1.3);
         ship.updateEffects(dt);
         world.rig.update(dt);
         world.update(dt, worldDt);
-        mission.postStep(dt);
+        mission.postStep(dt, worldDt);
         if (mission.stage === 'failed' && !this.failedShown) this.showFailed();
         break;
       }
       case 'horizon': {
-        // Placeholder Sesi 4: sinematik event horizon & layar hasil menyusul di Sesi 6.
-        ship.update(dt, c, { sensitivity: 0, invertY: false, controlScale: 0 });
+        // Sinematik event horizon: skrip menggerakkan pesawat & kamera.
+        const h = mission.horizon;
+        if (c.confirmPressed && h.time > 1.2) h.skip();
+        mission.stepHorizon(dt);
+        if (mission.stage !== 'horizon') {
+          this.updateComplete(dt);
+          break;
+        }
+        if (!this.whiteCue && h.time >= HORIZON.whiteStart) {
+          this.whiteCue = true;
+          this.app.audio.horizonWhite(HORIZON.whiteFull - HORIZON.whiteStart);
+        }
+        worldDt *= mission.dilation;
+        ship.updateEffects(worldDt);
         world.rig.update(dt);
         world.update(dt, worldDt);
-        this.horizonTimer -= dt;
-        if (this.horizonTimer <= 0) this.app.states.go('menu');
+        this.recorder.push(this.app.frameMs);
+        break;
+      }
+      case 'complete': {
+        this.updateComplete(dt);
         break;
       }
     }
     this.gravityWarnTimer = Math.max(0, this.gravityWarnTimer - dt);
-    this.updateHud(dt);
+    this.applyScreenEffects();
+    this.updateAudio();
+    if (mission.stage !== 'complete') this.updateHud(dt);
+    if (mission.stage === 'horizon') this.updateCinematicHud();
+  }
+
+  // ── Event horizon & layar hasil ────────────────────────────────────────
+
+  /** Sinematik selesai (layar putih penuh): hitung skor & tampilkan hasil. */
+  private showResults(): void {
+    if (this.resultsShown) return;
+    this.resultsShown = true;
+    const { ui, world, input, camera, audio } = this.app;
+    const m = this.mission;
+    const dataTB = world.cells.dataTB;
+    const score = computeScore({ dataTB, closestRs: m.closestRs, collisions: m.collisions });
+    let best = 0;
+    try {
+      best = Number(localStorage.getItem(STORAGE_KEYS.bestScore) ?? 0) || 0;
+    } catch {
+      /* storage tidak tersedia */
+    }
+    const newBest = score.total > best;
+    if (newBest) {
+      best = score.total;
+      try {
+        localStorage.setItem(STORAGE_KEYS.bestScore, String(best));
+      } catch {
+        /* abaikan */
+      }
+    }
+    ui.results.setData({
+      score,
+      dataTB,
+      cells: world.cells.collected,
+      cellsTotal: CELLS.count,
+      shipTime: m.time,
+      realTime: m.realTime,
+      closestRs: m.closestRs,
+      collisions: m.collisions,
+      fps: this.recorder.summary(),
+      preset: this.app.preset.label,
+      best,
+      newBest,
+    });
+    // Di balik layar putih: dunia kembali ke pemandangan KALA dari jauh.
+    m.horizon.stop();
+    world.setGameplay(false);
+    world.rig.rumble = 0;
+    camera.fov = CAMERA.fov;
+    camera.near = CAMERA.near;
+    camera.updateProjectionMatrix();
+    this.revealTime = 0;
+    this.orbitAngle = 0.9;
+    this.updateComplete(0);
+    world.post.motionBlur?.reset();
+    ui.hud.setCinematic(false);
+    ui.hud.clearTransient();
+    ui.only(ui.results);
+    input.exitPointerLock();
+    audio.horizonStop(2.8);
+  }
+
+  /** Layar hasil: kamera mengorbit pelan, layar putih memudar. */
+  private updateComplete(dt: number): void {
+    const { world, camera, ui } = this.app;
+    this.revealTime += dt;
+    this.orbitAngle += dt * 0.012;
+    orbitKala(camera, world.blackHole.rs, this.orbitAngle);
+    // KALA digeser ke kanan supaya tampak di samping panel hasil.
+    const w = window.innerWidth;
+    const hgt = window.innerHeight;
+    camera.setViewOffset(w, hgt, w > 1100 ? -w * 0.2 : 0, 0, w, hgt);
+    world.update(dt, dt);
+    ui.results.update(dt);
+  }
+
+  /** Redshift, chromatic aberration & layar putih sesuai jarak/tahap. */
+  private applyScreenEffects(): void {
+    const post = this.app.world.post;
+    const m = this.mission;
+    let red = 0;
+    let ca = 0;
+    let white = 0;
+    if (m.stage === 'horizon') {
+      red = m.horizon.redshift;
+      ca = m.horizon.ca;
+      white = m.horizon.whiteout;
+    } else if (m.stage === 'complete') {
+      white = 1 - MathUtils.smootherstep(this.revealTime, 0, HORIZON.revealSeconds);
+    } else {
+      const prox = horizonProximity(m.distanceRs);
+      red = MathUtils.smoothstep(prox, 0.3, 1) * 0.75;
+      ca = Math.pow(prox, 1.6) * 0.85;
+    }
+    post.horizon.redshift = red;
+    post.horizon.whiteout = white;
+    post.caStrength = ca;
+  }
+
+  private resetScreenEffects(): void {
+    const post = this.app.world.post;
+    post.horizon.redshift = 0;
+    post.horizon.whiteout = 0;
+    post.caStrength = 0;
+  }
+
+  /** Isi keadaan audio frame ini (mesin, nada/dilatasi, alarm). */
+  private updateAudio(): void {
+    const af = this.app.audioFrame;
+    const ship = this.app.world.ship;
+    const m = this.mission;
+    const stage = m.stage;
+    af.engine = ship.alive && (stage === 'flight' || stage === 'briefing' || stage === 'horizon');
+    af.thrust = ship.thrust;
+    af.speed = MathUtils.clamp((ship.speed - SHIP.minSpeed) / (SHIP.maxSpeed * SHIP.boostMultiplier - SHIP.minSpeed), 0, 1);
+    af.boost = ship.boost;
+    af.proximity = stage === 'flight' || stage === 'horizon' ? horizonProximity(m.distanceRs) : 0;
+    af.alarm = stage === 'flight' && ship.hull < 0.3;
+    if (stage === 'complete') af.pitch = MathUtils.lerp(0.05, 1, MathUtils.smoothstep(this.revealTime, 0.3, HORIZON.revealSeconds + 1.5));
+    else af.pitch = stage === 'flight' || stage === 'horizon' ? m.dilation : 1;
+  }
+
+  private updateCinematicHud(): void {
+    const h = this.mission.horizon;
+    const d = this.cineHud;
+    d.letterbox = h.letterbox;
+    d.caption = h.caption;
+    d.uplink = h.uplink;
+    d.dataTB = this.app.world.cells.dataTB;
+    d.dilation = h.dilation;
+    d.distanceRs = h.distanceRs;
+    d.skippable = h.time > 1.2 && h.time < HORIZON.whiteStart;
+    this.app.ui.hud.updateCinematic(d);
   }
 
   private showFailed(): void {

@@ -1,4 +1,4 @@
-import { GRAVITY } from '../config/constants';
+import { DILATION, GRAVITY } from '../config/constants';
 
 /**
  * Percepatan gravitasi KALA (m/s²) di jarak `distanceRs` (Rs).
@@ -14,9 +14,20 @@ export function gravityAccel(distanceRs: number): number {
 }
 
 /**
- * Faktor dilatasi waktu Schwarzschild: laju jam pesawat dibanding pengamat
- * jauh, √(1 − Rs/r). 1 = normal, mendekati 0 di horizon.
+ * Faktor dilatasi waktu: laju jam pesawat dibanding pengamat jauh,
+ * √(1 − Rs/r') dengan jarak efektif r' = 1 + (r − 1) / k (lihat DILATION).
+ * 1 = normal, mendekati 0 di horizon.
  */
 export function timeDilation(distanceRs: number): number {
-  return Math.sqrt(Math.max(0, 1 - 1 / Math.max(distanceRs, 1.0001)));
+  const r = 1 + Math.max(distanceRs - 1, 1e-5) / DILATION.radiusScale;
+  return Math.sqrt(1 - 1 / r);
+}
+
+/**
+ * Kedekatan ke horizon 0..1 (skala log): 0 di luar 16 Rs, 1 di 1 Rs.
+ * Dipakai untuk efek layar (redshift, chromatic aberration, guncangan) dan audio.
+ */
+export function horizonProximity(distanceRs: number): number {
+  const r = Math.min(16, Math.max(1, distanceRs));
+  return Math.log(16 / r) / Math.log(16);
 }

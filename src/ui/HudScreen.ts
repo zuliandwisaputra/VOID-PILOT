@@ -48,6 +48,20 @@ export interface MissionHudData {
   cellDistance: number;
 }
 
+/** Data overlay sinematik event horizon. */
+export interface CinematicHudData {
+  /** 0..1 bilah sinema. */
+  letterbox: number;
+  caption: 'none' | 'noReturn' | 'uplink' | 'uplinkDone';
+  /** 0..1 kemajuan pengiriman data. */
+  uplink: number;
+  dataTB: number;
+  dilation: number;
+  distanceRs: number;
+  /** Tampilkan petunjuk lewati. */
+  skippable: boolean;
+}
+
 const CAMERA_KEYS: Record<CameraMode, StringKey> = {
   chase: 'hud.camera.chase',
   cockpit: 'hud.camera.cockpit',
@@ -124,6 +138,16 @@ export class HudScreen extends Screen {
   private readonly cellDist: HTMLElement;
   private readonly hitFlash: HTMLElement;
   private readonly missionEls: HTMLElement[];
+  // Sinematik
+  private readonly cineBars: HTMLElement[];
+  private readonly cineLine: HTMLElement;
+  private readonly cineUplink: HTMLElement;
+  private readonly cineUplinkLabel: HTMLElement;
+  private readonly cineUplinkPct: HTMLElement;
+  private readonly cineUplinkFill: HTMLElement;
+  private readonly cineReadout: HTMLElement;
+  private readonly cineSkip: HTMLElement;
+  private readonly cineLast = { caption: '', pct: -1, readout: '', bars: -1, skip: false };
 
   private toastTimer = 0;
   private hintTimer = 0;
@@ -261,6 +285,29 @@ export class HudScreen extends Screen {
     this.toast = h('div', { class: 'toast', attrs: { role: 'status' } });
     this.hint = h('div', { class: 'controls-hint', i18n: 'hud.controlsHint' });
 
+    // ── Overlay sinematik (bilah film + subjudul) ─────────────────────────
+    this.cineBars = [h('div', { class: 'cine-bar top' }), h('div', { class: 'cine-bar bottom' })];
+    this.cineLine = h('div', { class: 'cine-line', attrs: { 'data-testid': 'cine-caption' } });
+    this.cineUplinkLabel = h('span', { i18n: 'hud.uplink' });
+    this.cineUplinkPct = h('span', { class: 'value', text: '0%' });
+    this.cineUplinkFill = h('i');
+    this.cineUplink = h(
+      'div',
+      { class: 'uplink', attrs: { 'data-testid': 'cine-uplink' } },
+      h('div', { class: 'row' }, this.cineUplinkLabel, this.cineUplinkPct),
+      h('div', { class: 'track' }, this.cineUplinkFill),
+    );
+    this.cineReadout = h('div', { class: 'cine-readout' });
+    this.cineSkip = h('div', { class: 'cine-skip', i18n: 'hud.cine.skip' });
+    const cine = h(
+      'div',
+      { class: 'cine', attrs: { 'aria-live': 'polite' } },
+      ...this.cineBars,
+      h('div', { class: 'cine-caption' }, h('div', { class: 'cine-kicker', i18n: 'hud.phase3' }), this.cineLine, this.cineUplink),
+      this.cineReadout,
+      this.cineSkip,
+    );
+
     this.el.append(
       this.hitFlash,
       this.kalaMarker,
@@ -278,6 +325,7 @@ export class HudScreen extends Screen {
       this.hint,
       this.toast,
       this.clickToFly,
+      cine,
     );
     this.missionEls = [tl, gauge, tr, bl, warnBox, this.kalaMarker, this.cellMarker];
     this.el.setAttribute('data-testid', 'hud');
@@ -286,6 +334,57 @@ export class HudScreen extends Screen {
   /** Tampilkan/sembunyikan instrumen misi (mis. disembunyikan saat briefing). */
   setMissionVisible(on: boolean): void {
     this.el.classList.toggle('no-mission', !on);
+  }
+
+  /** Mode sinematik: instrumen disembunyikan, bilah film & subjudul tampil. */
+  setCinematic(on: boolean): void {
+    this.el.classList.toggle('cinematic', on);
+    if (!on) {
+      for (const b of this.cineBars) b.style.transform = 'scaleY(0)';
+      this.cineLast.caption = '';
+      this.cineLast.bars = -1;
+      this.cineLast.pct = -1;
+    }
+  }
+
+  updateCinematic(d: CinematicHudData): void {
+    const L = this.cineLast;
+    const bars = Math.round(d.letterbox * 100);
+    if (bars !== L.bars) {
+      for (const b of this.cineBars) b.style.transform = `scaleY(${(bars / 100).toFixed(2)})`;
+      L.bars = bars;
+    }
+    if (d.caption !== L.caption) {
+      L.caption = d.caption;
+      this.cineLine.classList.toggle('show', d.caption !== 'none');
+      if (d.caption === 'noReturn') this.setCineText(this.cineLine, 'hud.cine.noReturn');
+      if (d.caption === 'uplinkDone') {
+        this.setCineText(this.cineLine, 'hud.uplinkDone');
+        this.cineLine.textContent = `${t('hud.uplinkDone')} · ${fmt(d.dataTB)} TB`;
+      }
+      if (d.caption === 'uplink') this.setCineText(this.cineLine, 'hud.cine.transmitting');
+      this.cineUplink.classList.toggle('show', d.caption === 'uplink' || d.caption === 'uplinkDone');
+    }
+    const pct = Math.round(d.uplink * 100);
+    if (pct !== L.pct) {
+      this.cineUplinkPct.textContent = `${pct}%`;
+      this.cineUplinkFill.style.width = `${pct}%`;
+      L.pct = pct;
+    }
+    const readout = `${t('hud.dilation')} ${fmt(d.dilation, 3)}× · ${fmt(d.distanceRs, 3)} Rs`;
+    if (readout !== L.readout) {
+      this.cineReadout.textContent = readout;
+      L.readout = readout;
+    }
+    if (d.skippable !== L.skip) {
+      this.cineSkip.classList.toggle('show', d.skippable);
+      L.skip = d.skippable;
+    }
+  }
+
+  private setCineText(el: HTMLElement, key: StringKey): void {
+    el.dataset.i18n = key;
+    el.textContent = t(key);
   }
 
   /** Tampilkan petunjuk kontrol beberapa detik di awal penerbangan. */

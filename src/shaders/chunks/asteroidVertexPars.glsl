@@ -1,0 +1,10 @@
+attribute float aCavity;
+attribute float aHeat;
+varying vec3 vRockPos;
+varying vec3 vRockNormal;
+varying vec3 vRockB0;
+varying vec3 vRockB1;
+varying vec3 vRockB2;
+varying float vRockSize;
+varying float vRockCavity;
+varying float vRockHeat;

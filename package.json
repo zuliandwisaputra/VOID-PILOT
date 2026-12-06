@@ -1,0 +1,37 @@
+{
+  "name": "void-pilot",
+  "private": true,
+  "version": "1.0.0",
+  "description": "VOID PILOT — Fly into the void. Survive the horizon. Game 3D browser + benchmark grafis.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test",
+    "test:install": "playwright install chromium",
+    "ship:blender": "blender --background --python tools/blender/build_ship.py -- --out tools/blender/out/ship_raw.glb",
+    "ship": "node tools/compress-ship.mjs"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/orbitron": "^5.3.0",
+    "lil-gui": "^0.21.0",
+    "postprocessing": "^6.39.6",
+    "stats-gl": "^4.2.3",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.10.0",
+    "@types/three": "^0.187.0",
+    "draco3dgltf": "^1.5.9",
+    "typescript": "~6.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-glsl": "^1.6.4"
+  }
+}
